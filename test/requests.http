@@ -60,6 +60,47 @@ Content-Type: application/json
 { "comment": "Please add the cost center." }
 
 
+### 4c. After a return: edit the header as the requester (only DRAFT or RETURNED)
+PATCH {{base}}/Requisitions({{create.response.body.ID}})
+Authorization: {{alice}}
+Content-Type: application/json
+
+{
+  "department": "Finance - CC 4410",
+  "justification": "Replace four broken keyboards in the finance office, cost center 4410, two stopped working."
+}
+
+
+### 4d. List the items, to get an item ID
+# @name items
+GET {{base}}/Requisitions({{create.response.body.ID}})/items
+Authorization: {{alice}}
+
+
+### 4e. Edit the first item (total is recalculated by the server)
+PATCH {{base}}/Items({{items.response.body.$.value[0].ID}})
+Authorization: {{alice}}
+Content-Type: application/json
+
+{ "quantity": 5 }
+
+
+### 4f. Add a new item
+POST {{base}}/Items
+Authorization: {{alice}}
+Content-Type: application/json
+
+{
+  "requisition_ID": "{{create.response.body.ID}}",
+  "description": "Mouse pad",
+  "quantity": 4,
+  "unitPrice": 25
+}
+
+
+### 4g. Submit again: run step 3
+
+
 ### 5. Audit trail of this requisition
 GET {{base}}/AuditLog?$filter=requisition_ID eq {{create.response.body.ID}}&$orderby=timestamp
 Authorization: {{alice}}
