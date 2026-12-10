@@ -43,15 +43,15 @@ const create = async (user, overrides) => {
 const act = (user, ID, action, body = {}) =>
   POST(`${BASE}/Requisitions(${ID})/${NS}.${action}`, body, as(user))
 
-/** Runs a request that must fail; returns { status, codes }. */
+/** Runs a request that must fail; returns { status, codes, messages }. */
 const fails = async (promise) => {
   try {
     await promise
   } catch (e) {
     const { status, data } = e.response
     const err = data.error
-    const codes = err.details ? err.details.map((d) => d.code) : [err.code]
-    return { status, codes }
+    const list = err.details ?? [err]
+    return { status, codes: list.map((d) => d.code), messages: list.map((d) => d.message) }
   }
   throw new Error('Expected request to fail, but it succeeded')
 }
@@ -233,6 +233,36 @@ describe('decisions', () => {
   test('decisions only on PENDING_APPROVAL', async () => {
     const r = await create('alice')
     expect((await fails(act('bob', r.ID, 'approve'))).status).toBe(409)
+  })
+})
+
+// --- i18n of error messages -----------------------------------------
+
+describe('i18n', () => {
+  const submitAs = (ID, language) =>
+    POST(`${BASE}/Requisitions(${ID})/${NS}.submit`, {}, {
+      ...as('alice'),
+      headers: { 'Accept-Language': language }
+    })
+
+  test('messages default to English', async () => {
+    const r = await create('alice', { justification: 'Short one.' })
+    const { messages } = await fails(submitAs(r.ID, 'en'))
+    expect(messages).toEqual(['Justification needs at least 50 characters (has 10).'])
+  })
+
+  test('messages in Portuguese with Accept-Language: pt', async () => {
+    const r = await create('alice', { justification: 'Short one.' })
+    const { messages } = await fails(submitAs(r.ID, 'pt-BR'))
+    expect(messages).toEqual(['A justificativa precisa ter pelo menos 50 caracteres (tem 10).'])
+  })
+
+  test('decision errors are translated too', async () => {
+    const r = await submitted('alice')
+    const { messages } = await fails(
+      POST(`${BASE}/Requisitions(${r.ID})/${NS}.reject`, {}, { ...as('bob'), headers: { 'Accept-Language': 'pt' } })
+    )
+    expect(messages).toEqual(['Informe um comentário para rejeitar.'])
   })
 })
 

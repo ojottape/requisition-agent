@@ -30,9 +30,9 @@ export default class RequisitionService extends cds.ApplicationService {
     /** Requisition data can change only in DRAFT or RETURNED, and only by its requester. */
     const assertEditable = async (req, ID) => {
       const r = await SELECT.one.from(Requisitions).columns('status', 'requester').where({ ID })
-      if (!r) return req.reject(404, `Requisition ${ID} not found.`)
-      if (!EDITABLE.includes(r.status)) return req.reject(409, `Requisition is ${r.status} and cannot be changed.`)
-      if (r.requester !== req.user.id) return req.reject(403, 'Only the requester can change this requisition.')
+      if (!r) return req.reject({ status: 404, message: 'REQUISITION_NOT_FOUND' })
+      if (!EDITABLE.includes(r.status)) return req.reject({ status: 409, message: 'REQUISITION_NOT_EDITABLE', args: [r.status] })
+      if (r.requester !== req.user.id) return req.reject({ status: 403, message: 'ONLY_REQUESTER_CAN_CHANGE' })
     }
 
     const nextNumber = async () => {
@@ -78,7 +78,7 @@ export default class RequisitionService extends cds.ApplicationService {
     for (const entity of [Items, Attachments]) {
       this.on(['CREATE', 'UPDATE', 'DELETE'], entity, async (req, next) => {
         const parent = await parentOf(entity, req)
-        if (!parent) return req.reject(400, 'Item must belong to a requisition.')
+        if (!parent) return req.reject({ status: 400, message: 'PARENT_REQUISITION_REQUIRED' })
         await assertEditable(req, parent)
         const result = await next()
         if (entity === Items) await recalc(parent)
@@ -92,12 +92,12 @@ export default class RequisitionService extends cds.ApplicationService {
 
     this.on('submit', Requisitions, async (req) => {
       const requisition = await SELECT.one.from(req.subject)
-      if (!requisition) return req.reject(404, 'Requisition not found.')
+      if (!requisition) return req.reject({ status: 404, message: 'REQUISITION_NOT_FOUND' })
       const { ID } = requisition
 
       if (!EDITABLE.includes(requisition.status))
-        return req.reject(409, `Only DRAFT or RETURNED requisitions can be submitted (status is ${requisition.status}).`)
-      if (requisition.requester !== req.user.id) return req.reject(403, 'Only the requester can submit.')
+        return req.reject({ status: 409, message: 'SUBMIT_INVALID_STATUS', args: [requisition.status] })
+      if (requisition.requester !== req.user.id) return req.reject({ status: 403, message: 'ONLY_REQUESTER_CAN_SUBMIT' })
 
       const [items, attachments, limits] = await Promise.all([
         SELECT.from(Items).where({ requisition_ID: ID }),
@@ -107,7 +107,7 @@ export default class RequisitionService extends cds.ApplicationService {
 
       const { errors, approver, totalAmount } = checkSubmit({ requisition, items, attachments, limits })
       if (errors.length) {
-        for (const e of errors) req.error({ status: 400, code: e.code, message: e.message, target: e.target })
+        for (const e of errors) req.error({ status: 400, ...e })
         return
       }
 
@@ -127,14 +127,14 @@ export default class RequisitionService extends cds.ApplicationService {
     for (const [action, { status, audit: auditAction }] of Object.entries(DECISIONS)) {
       this.on(action, Requisitions, async (req) => {
         const requisition = await SELECT.one.from(req.subject)
-        if (!requisition) return req.reject(404, 'Requisition not found.')
+        if (!requisition) return req.reject({ status: 404, message: 'REQUISITION_NOT_FOUND' })
         if (requisition.status !== 'PENDING_APPROVAL')
-          return req.reject(409, `Only PENDING_APPROVAL requisitions can be decided (status is ${requisition.status}).`)
+          return req.reject({ status: 409, message: 'DECISION_INVALID_STATUS', args: [requisition.status] })
 
         const { comment } = req.data
         const errors = checkDecision({ requisition, user: req.user.id, action, comment })
         if (errors.length) {
-          for (const e of errors) req.error({ status: e.status, code: e.code, message: e.message, target: e.target })
+          for (const e of errors) req.error(e)
           return
         }
 

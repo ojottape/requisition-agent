@@ -4,6 +4,9 @@
  * Pure functions: no database access, no CAP request object.
  * Each check returns a list of errors so the service can report
  * all violations at once instead of stopping at the first one.
+ *
+ * Error messages are i18n keys with args. CAP resolves them per
+ * request locale from _i18n/messages*.properties.
  */
 
 export const MIN_JUSTIFICATION_LENGTH = 50
@@ -41,7 +44,7 @@ export function pickApprover(limits = [], total) {
 
 /**
  * Rules checked on submit (R1-R5).
- * @returns {{ errors: Array<{code, message, target?}>, approver: string|null, totalAmount: number }}
+ * @returns {{ errors: Array<{code, message, args?, target?}>, approver: string|null, totalAmount: number }}
  */
 export function checkSubmit({ requisition, items = [], attachments = [], limits = [], on = today() }) {
   const errors = []
@@ -49,15 +52,11 @@ export function checkSubmit({ requisition, items = [], attachments = [], limits 
 
   // R1: at least one item, every item with quantity and unit price above zero
   if (items.length === 0) {
-    errors.push({ code: 'R1', target: 'items', message: 'Add at least one item.' })
+    errors.push({ code: 'R1', target: 'items', message: 'R1_NO_ITEMS' })
   } else {
     items.forEach((item, idx) => {
       if (!(Number(item.quantity) > 0) || !(Number(item.unitPrice) > 0)) {
-        errors.push({
-          code: 'R1',
-          target: `items(${item.ID ?? idx})`,
-          message: `Item ${idx + 1} needs quantity and unit price greater than 0.`
-        })
+        errors.push({ code: 'R1', target: `items(${item.ID ?? idx})`, message: 'R1_ITEM_INVALID', args: [idx + 1] })
       }
     })
   }
@@ -68,7 +67,8 @@ export function checkSubmit({ requisition, items = [], attachments = [], limits 
     errors.push({
       code: 'R2',
       target: 'justification',
-      message: `Justification needs at least ${MIN_JUSTIFICATION_LENGTH} characters (has ${justification.length}).`
+      message: 'R2_JUSTIFICATION_TOO_SHORT',
+      args: [MIN_JUSTIFICATION_LENGTH, justification.length]
     })
   }
 
@@ -78,25 +78,22 @@ export function checkSubmit({ requisition, items = [], attachments = [], limits 
     errors.push({
       code: 'R3',
       target: 'attachments',
-      message: `Total above ${QUOTE_THRESHOLD} requires at least ${MIN_QUOTES} quotes (has ${quotes}).`
+      message: 'R3_QUOTES_MISSING',
+      args: [QUOTE_THRESHOLD, MIN_QUOTES, quotes]
     })
   }
 
   // R4: needed-by date at least 7 days ahead
   if (!requisition.neededBy) {
-    errors.push({ code: 'R4', target: 'neededBy', message: 'Needed-by date is required.' })
+    errors.push({ code: 'R4', target: 'neededBy', message: 'R4_NEEDED_BY_MISSING' })
   } else if (daysBetween(on, requisition.neededBy) < MIN_LEAD_TIME_DAYS) {
-    errors.push({
-      code: 'R4',
-      target: 'neededBy',
-      message: `Needed-by date must be at least ${MIN_LEAD_TIME_DAYS} days from today.`
-    })
+    errors.push({ code: 'R4', target: 'neededBy', message: 'R4_LEAD_TIME', args: [MIN_LEAD_TIME_DAYS] })
   }
 
   // R5: an approval limit must cover the total
   const approver = pickApprover(limits, totalAmount)
   if (!approver) {
-    errors.push({ code: 'R5', target: 'totalAmount', message: `No approver has a limit that covers ${totalAmount}.` })
+    errors.push({ code: 'R5', target: 'totalAmount', message: 'R5_NO_APPROVER', args: [totalAmount] })
   }
 
   return { errors, approver, totalAmount }
@@ -111,17 +108,17 @@ export function checkDecision({ requisition, user, action, comment }) {
 
   // R6: requester cannot decide on their own requisition
   if (user === requisition.requester) {
-    errors.push({ code: 'R6', status: 403, message: 'You cannot decide on your own requisition.' })
+    errors.push({ code: 'R6', status: 403, message: 'R6_SELF_DECISION' })
   }
 
   // R7: only the assigned approver decides
   if (user !== requisition.approver) {
-    errors.push({ code: 'R7', status: 403, message: `Only the assigned approver (${requisition.approver}) can decide.` })
+    errors.push({ code: 'R7', status: 403, message: 'R7_NOT_ASSIGNED_APPROVER', args: [requisition.approver] })
   }
 
   // R8: reject and return need a comment
   if ((action === 'reject' || action === 'return') && !(comment ?? '').trim()) {
-    errors.push({ code: 'R8', status: 400, target: 'comment', message: `A comment is required to ${action}.` })
+    errors.push({ code: 'R8', status: 400, target: 'comment', message: `R8_COMMENT_REQUIRED_${action.toUpperCase()}` })
   }
 
   return errors
