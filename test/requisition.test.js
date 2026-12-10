@@ -236,6 +236,50 @@ describe('decisions', () => {
   })
 })
 
+// --- AI review on submit --------------------------------------------
+
+describe('AI review', () => {
+  const reviewsOf = async (ID) =>
+    (await GET(`${BASE}/AiReviews?$filter=requisition_ID eq ${ID}`, as('alice'))).data.value
+
+  test('submit stores a successful review from the configured reviewer (mock)', async () => {
+    const r = await submitted('alice')
+    const [review] = await reviewsOf(r.ID)
+    expect(review).toMatchObject({ status: 'SUCCESS', model: 'mock-reviewer', promptVersion: 'v1' })
+    expect(['APPROVE', 'RETURN']).toContain(review.recommendation)
+    expect(Array.isArray(JSON.parse(review.risks))).toBe(true)
+  })
+
+  describe('when the reviewer fails', () => {
+    let srv, original
+    beforeAll(() => {
+      srv = cds.services.RequisitionService
+      original = srv.reviewer
+    })
+    afterAll(() => {
+      srv.reviewer = original
+    })
+
+    test('provider error: requisition still goes to the approver', async () => {
+      srv.reviewer = { model: 'broken', complete: async () => { throw new Error('service unavailable') } }
+      const r = await submitted('alice')
+      expect(r.status).toBe('PENDING_APPROVAL')
+      const [review] = await reviewsOf(r.ID)
+      expect(review).toMatchObject({ status: 'FAILED', model: 'broken', recommendation: null })
+    })
+
+    test('invalid JSON twice: FAILED review, process continues', async () => {
+      srv.reviewer = { model: 'chatty', complete: async () => ({ text: 'I think this looks fine!' }) }
+      const r = await submitted('alice')
+      expect(r.status).toBe('PENDING_APPROVAL')
+      const [review] = await reviewsOf(r.ID)
+      expect(review.status).toBe('FAILED')
+      const { data } = await GET(`${BASE}/AuditLog?$filter=requisition_ID eq ${r.ID} and action eq 'AI_REVIEW'`, as('alice'))
+      expect(data.value[0].note).toMatch(/AI review failed/)
+    })
+  })
+})
+
 // --- i18n of error messages -----------------------------------------
 
 describe('i18n', () => {

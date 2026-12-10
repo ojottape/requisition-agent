@@ -1,5 +1,7 @@
 import cds from '@sap/cds'
 import { checkSubmit, checkDecision, computeTotals } from './lib/rules.js'
+import { createReviewer } from './ai/index.js'
+import { runReview } from './ai/review.js'
 
 const EDITABLE = ['DRAFT', 'RETURNED']
 const DECISIONS = {
@@ -11,6 +13,9 @@ const DECISIONS = {
 export default class RequisitionService extends cds.ApplicationService {
   async init() {
     const { Requisitions, Items, Attachments, ApprovalLimits, AuditLog } = this.entities
+
+    /** AiReviewer chosen by configuration (cds.requires['ai-reviewer']). Tests may replace it. */
+    this.reviewer = await createReviewer()
 
     // ---------------------------------------------------------------
     // Helpers
@@ -148,17 +153,51 @@ export default class RequisitionService extends cds.ApplicationService {
   }
 
   /**
-   * Move an IN_REVIEW requisition to PENDING_APPROVAL.
-   * Phase 3 plugs the AI reviewer in here. The AI never blocks the process.
+   * AI review of an IN_REVIEW requisition, then move it to PENDING_APPROVAL.
+   *
+   * The AI is advisory and never blocks the process: if the reviewer fails
+   * or answers invalid JSON twice, the review is stored as FAILED and the
+   * requisition still goes to the approver.
    */
   async review(ID) {
-    const { Requisitions, AuditLog } = this.entities
+    const { Requisitions, Items, Attachments, AiReviews, AuditLog } = this.entities
+
+    let result
+    try {
+      const [requisition, items, attachments] = await Promise.all([
+        SELECT.one.from(Requisitions, ID),
+        SELECT.from(Items).where({ requisition_ID: ID }),
+        SELECT.from(Attachments).columns('type', 'fileName', 'textContent').where({ requisition_ID: ID })
+      ])
+      result = await runReview(this.reviewer, { requisition, items, attachments })
+    } catch (e) {
+      result = { status: 'FAILED', error: e.message, model: this.reviewer?.model, promptVersion: null }
+    }
+
+    const { review } = result
+    await INSERT.into(AiReviews).entries({
+      requisition_ID: ID,
+      status: result.status,
+      model: result.model,
+      promptVersion: result.promptVersion,
+      summary: review?.summary,
+      risks: review ? JSON.stringify(review.risks) : null,
+      recommendation: review?.recommendation,
+      rationale: review?.rationale,
+      confidence: review?.confidence
+    })
+
+    if (result.status === 'FAILED') cds.log('ai').warn(`AI review failed for ${ID}: ${result.error}`)
+
     await UPDATE(Requisitions, ID).with({ status: 'PENDING_APPROVAL' })
     await INSERT.into(AuditLog).entries({
       requisition_ID: ID,
       action: 'AI_REVIEW',
       actor: 'system',
-      note: 'AI review not configured; routed to approver.'
+      note:
+        result.status === 'SUCCESS'
+          ? `Recommendation ${review.recommendation} (${review.confidence}) by ${result.model}`
+          : `AI review failed (${String(result.error).slice(0, 300)}); routed to approver without recommendation.`
     })
   }
 }

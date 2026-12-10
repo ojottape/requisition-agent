@@ -3,6 +3,7 @@
   "version": "1.0.0",
   "type": "module",
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.20.0",
     "@sap/cds": "^10"
   },
   "devDependencies": {
@@ -14,6 +15,7 @@
   "scripts": {
     "start": "cds-serve",
     "watch": "cds watch",
+    "watch:claude": "cds watch --profile claude",
     "test": "node --experimental-vm-modules node_modules/jest/bin/jest.js"
   },
   "jest": {
@@ -22,6 +24,14 @@
   },
   "cds": {
     "requires": {
+      "ai-reviewer": {
+        "kind": "mock",
+        "[claude]": {
+          "kind": "claude",
+          "model": "claude-opus-5-5",
+          "effort": "medium"
+        }
+      },
       "auth": {
         "kind": "mocked",
         "users": {
