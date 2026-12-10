@@ -6,10 +6,31 @@
     "@sap/cds": "^10"
   },
   "devDependencies": {
-    "@cap-js/sqlite": "^3"
+    "@cap-js/cds-test": "^1.0.2",
+    "@cap-js/sqlite": "^3",
+    "jest": "^30.5.2"
   },
   "scripts": {
-    "start": "cds-serve"
+    "start": "cds-serve",
+    "watch": "cds watch",
+    "test": "node --experimental-vm-modules node_modules/jest/bin/jest.js"
+  },
+  "jest": {
+    "testEnvironment": "node",
+    "testTimeout": 20000
+  },
+  "cds": {
+    "requires": {
+      "auth": {
+        "kind": "mocked",
+        "users": {
+          "alice": { "password": "", "roles": ["Requester"] },
+          "dave": { "password": "", "roles": ["Requester"] },
+          "bob": { "password": "", "roles": ["Approver"] },
+          "carol": { "password": "", "roles": ["Requester", "Approver"] }
+        }
+      }
+    }
   },
   "private": true
 }

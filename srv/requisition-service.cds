@@ -1,9 +1,25 @@
 using {requisition as db} from '../db/schema';
 
-@path: '/odata/v4/requisition'
+@path    : '/odata/v4/requisition'
+@requires: 'authenticated-user'
 service RequisitionService {
 
-  entity Requisitions   as projection on db.Requisitions;
+  entity Requisitions   as projection on db.Requisitions
+    actions {
+      /** Validate rules R1-R5 and send the requisition to review. */
+      @(requires: 'Requester')
+      action submit()                  returns Requisitions;
+
+      /** Approver decisions (R6-R8). Comment is mandatory for reject and return. */
+      @(requires: 'Approver')
+      action approve(comment : String) returns Requisitions;
+
+      @(requires: 'Approver')
+      action reject(comment : String)  returns Requisitions;
+
+      @(requires: 'Approver')
+      action ![return](comment : String) returns Requisitions;
+    };
 
   entity Items          as projection on db.Items;
   entity Attachments    as projection on db.Attachments;
@@ -21,6 +37,7 @@ service RequisitionService {
 // Fields maintained by the server, never by the client.
 annotate RequisitionService.Requisitions with {
   number      @readonly;
+  requester   @readonly;
   totalAmount @readonly;
   status      @readonly;
   approver    @readonly;
