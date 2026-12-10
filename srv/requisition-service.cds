@@ -4,6 +4,7 @@ using {requisition as db} from '../db/schema';
 @requires: 'authenticated-user'
 service RequisitionService {
 
+  @odata.draft.enabled
   entity Requisitions   as projection on db.Requisitions
     actions {
       /** Validate rules R1-R5 and send the requisition to review. */
@@ -25,7 +26,11 @@ service RequisitionService {
   entity Attachments    as projection on db.Attachments;
 
   @readonly
-  entity AiReviews      as projection on db.AiReviews;
+  entity AiReviews      as projection on db.AiReviews {
+    *,
+    /** risks as one bullet per line, for display. */
+    virtual null as risksText : String
+  };
 
   @readonly
   entity ApprovalLimits as projection on db.ApprovalLimits;

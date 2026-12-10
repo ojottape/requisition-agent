@@ -1,0 +1,7 @@
+code;locale;name;descr
+DRAFT;pt;Rascunho;Em preparação pelo solicitante
+IN_REVIEW;pt;Em análise;Regras aprovadas, análise da IA em andamento
+PENDING_APPROVAL;pt;Aguardando aprovação;Aguardando a decisão do aprovador
+APPROVED;pt;Aprovada;Aprovada pelo aprovador
+REJECTED;pt;Rejeitada;Rejeitada pelo aprovador
+RETURNED;pt;Devolvida;Devolvida ao solicitante para ajustes

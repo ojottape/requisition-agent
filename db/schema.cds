@@ -2,7 +2,8 @@ namespace requisition;
 
 using {
   cuid,
-  managed
+  managed,
+  sap.common.CodeList
 } from '@sap/cds/common';
 
 type Amount            : Decimal(15, 2);
@@ -43,6 +44,8 @@ entity Requisitions : cuid, managed {
   currency      : String(3) default 'BRL';
   status        : RequisitionStatus default 'DRAFT';
   approver      : String(100);
+  statusInfo    : Association to RequisitionStatuses
+                    on statusInfo.code = status;
   items         : Composition of many Items
                     on items.requisition = $self;
   attachments   : Composition of many Attachments
@@ -51,6 +54,22 @@ entity Requisitions : cuid, managed {
                     on aiReviews.requisition = $self;
   auditLog      : Association to many AuditLog
                     on auditLog.requisition = $self;
+
+  // Calculated on read, for the UI: status colour and which actions apply.
+  statusCriticality : Integer = case status
+                                  when 'APPROVED' then 3
+                                  when 'REJECTED' then 1
+                                  when 'DRAFT'    then 0
+                                  else 2
+                                end;
+  canSubmit         : Boolean = case when status in ('DRAFT', 'RETURNED') then true else false end;
+  canDecide         : Boolean = case when status = 'PENDING_APPROVAL' then true else false end;
+  isLocked          : Boolean = case when status in ('DRAFT', 'RETURNED') then false else true end;
+}
+
+/** Display names of the requisition statuses (translated in _texts). */
+entity RequisitionStatuses : CodeList {
+  key code : RequisitionStatus;
 }
 
 /** Requisition line item. amount = quantity * unitPrice. */

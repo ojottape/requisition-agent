@@ -26,6 +26,7 @@ Authorization: {{alice}}
 Content-Type: application/json
 
 {
+  "IsActiveEntity": true,
   "title": "Keyboards for finance",
   "justification": "Replace four broken keyboards in the finance office, two stopped working.",
   "department": "Finance",
@@ -37,7 +38,7 @@ Content-Type: application/json
 
 
 ### 3. Submit it (rules R1-R5)
-POST {{base}}/Requisitions({{create.response.body.ID}})/RequisitionService.submit
+POST {{base}}/Requisitions(ID={{create.response.body.ID}},IsActiveEntity=true)/RequisitionService.submit
 Authorization: {{alice}}
 Content-Type: application/json
 
@@ -45,7 +46,7 @@ Content-Type: application/json
 
 
 ### 4a. Approve as bob (assigned approver)
-POST {{base}}/Requisitions({{create.response.body.ID}})/RequisitionService.approve
+POST {{base}}/Requisitions(ID={{create.response.body.ID}},IsActiveEntity=true)/RequisitionService.approve
 Authorization: {{bob}}
 Content-Type: application/json
 
@@ -53,7 +54,7 @@ Content-Type: application/json
 
 
 ### 4b. Or return it to the requester (R8: comment required)
-POST {{base}}/Requisitions({{create.response.body.ID}})/RequisitionService.return
+POST {{base}}/Requisitions(ID={{create.response.body.ID}},IsActiveEntity=true)/RequisitionService.return
 Authorization: {{bob}}
 Content-Type: application/json
 
@@ -61,7 +62,7 @@ Content-Type: application/json
 
 
 ### 4c. After a return: edit the header as the requester (only DRAFT or RETURNED)
-PATCH {{base}}/Requisitions({{create.response.body.ID}})
+PATCH {{base}}/Requisitions(ID={{create.response.body.ID}},IsActiveEntity=true)
 Authorization: {{alice}}
 Content-Type: application/json
 
@@ -73,12 +74,12 @@ Content-Type: application/json
 
 ### 4d. List the items, to get an item ID
 # @name items
-GET {{base}}/Requisitions({{create.response.body.ID}})/items
+GET {{base}}/Requisitions(ID={{create.response.body.ID}},IsActiveEntity=true)/items
 Authorization: {{alice}}
 
 
 ### 4e. Edit the first item (total is recalculated by the server)
-PATCH {{base}}/Items({{items.response.body.$.value[0].ID}})
+PATCH {{base}}/Requisitions(ID={{create.response.body.ID}},IsActiveEntity=true)/items(ID={{items.response.body.$.value[0].ID}},IsActiveEntity=true)
 Authorization: {{alice}}
 Content-Type: application/json
 
@@ -86,12 +87,12 @@ Content-Type: application/json
 
 
 ### 4f. Add a new item
-POST {{base}}/Items
+POST {{base}}/Requisitions(ID={{create.response.body.ID}},IsActiveEntity=true)/items
 Authorization: {{alice}}
 Content-Type: application/json
 
 {
-  "requisition_ID": "{{create.response.body.ID}}",
+  "IsActiveEntity": true,
   "description": "Mouse pad",
   "quantity": 4,
   "unitPrice": 25
@@ -122,6 +123,7 @@ Authorization: {{alice}}
 Content-Type: application/json
 
 {
+  "IsActiveEntity": true,
   "title": "Bad requisition",
   "justification": "Too short.",
   "neededBy": "{{$datetime 'YYYY-MM-DD' 2 d}}",
@@ -130,16 +132,17 @@ Content-Type: application/json
 
 
 ### 7. Submit it: expect 400 with all three errors at once
-POST {{base}}/Requisitions({{bad.response.body.ID}})/RequisitionService.submit
+POST {{base}}/Requisitions(ID={{bad.response.body.ID}},IsActiveEntity=true)/RequisitionService.submit
 Authorization: {{alice}}
 Content-Type: application/json
+Accept-Language: pt-BR
 
 {}
 
 
 ### 8. R7: only the assigned approver decides
 # Run steps 2 and 3 first (approver bob), then approve as carol -> 403 R7
-POST {{base}}/Requisitions({{create.response.body.ID}})/RequisitionService.approve
+POST {{base}}/Requisitions(ID={{create.response.body.ID}},IsActiveEntity=true)/RequisitionService.approve
 Authorization: {{carol}}
 Content-Type: application/json
 
@@ -153,6 +156,7 @@ Authorization: {{carol}}
 Content-Type: application/json
 
 {
+  "IsActiveEntity": true,
   "title": "Server for analytics",
   "justification": "Current analytics server is out of warranty and runs at full capacity every day.",
   "neededBy": "{{$datetime 'YYYY-MM-DD' 30 d}}",
@@ -165,14 +169,14 @@ Content-Type: application/json
 }
 
 ###
-POST {{base}}/Requisitions({{own.response.body.ID}})/RequisitionService.submit
+POST {{base}}/Requisitions(ID={{own.response.body.ID}},IsActiveEntity=true)/RequisitionService.submit
 Authorization: {{carol}}
 Content-Type: application/json
 
 {}
 
 ### Expect 403 R6
-POST {{base}}/Requisitions({{own.response.body.ID}})/RequisitionService.approve
+POST {{base}}/Requisitions(ID={{own.response.body.ID}},IsActiveEntity=true)/RequisitionService.approve
 Authorization: {{carol}}
 Content-Type: application/json
 

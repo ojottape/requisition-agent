@@ -36,12 +36,12 @@ const validPayload = (overrides = {}) => ({
 })
 
 const create = async (user, overrides) => {
-  const { data } = await POST(`${BASE}/Requisitions`, validPayload(overrides), as(user))
+  const { data } = await POST(`${BASE}/Requisitions`, { ...validPayload(overrides), IsActiveEntity: true }, as(user))
   return data
 }
 
 const act = (user, ID, action, body = {}) =>
-  POST(`${BASE}/Requisitions(${ID})/${NS}.${action}`, body, as(user))
+  POST(`${BASE}/Requisitions(ID=${ID},IsActiveEntity=true)/${NS}.${action}`, body, as(user))
 
 /** Runs a request that must fail; returns { status, codes, messages }. */
 const fails = async (promise) => {
@@ -165,7 +165,7 @@ describe('submit', () => {
     const { status, codes } = await fails(act('alice', r.ID, 'submit'))
     expect(status).toBe(400)
     expect(codes.sort()).toEqual(['R1', 'R2', 'R4'])
-    const { data } = await GET(`${BASE}/Requisitions(${r.ID})`, as('alice'))
+    const { data } = await GET(`${BASE}/Requisitions(ID=${r.ID},IsActiveEntity=true)`, as('alice'))
     expect(data.status).toBe('DRAFT')
   })
 
@@ -225,7 +225,7 @@ describe('decisions', () => {
   test('returned requisition can be edited and submitted again', async () => {
     const r = await submitted('alice')
     await act('bob', r.ID, 'return', { comment: 'Add the department cost center.' })
-    await PATCH(`${BASE}/Requisitions(${r.ID})`, { department: 'IT - CC 4410' }, as('alice'))
+    await PATCH(`${BASE}/Requisitions(ID=${r.ID},IsActiveEntity=true)`, { department: 'IT - CC 4410' }, as('alice'))
     const { data } = await act('alice', r.ID, 'submit')
     expect(data.status).toBe('PENDING_APPROVAL')
   })
@@ -233,6 +233,59 @@ describe('decisions', () => {
   test('decisions only on PENDING_APPROVAL', async () => {
     const r = await create('alice')
     expect((await fails(act('bob', r.ID, 'approve'))).status).toBe(409)
+  })
+})
+
+// --- Fiori draft flow (what the UI does) ------------------------------
+
+describe('Fiori draft flow', () => {
+  const draft = (ID) => `${BASE}/Requisitions(ID=${ID},IsActiveEntity=false)`
+
+  test('create draft, add items, totals follow, activate, submit', async () => {
+    const { data: d } = await POST(`${BASE}/Requisitions`, {}, as('alice'))
+    expect(d).toMatchObject({ IsActiveEntity: false, status: 'DRAFT' })
+
+    await PATCH(draft(d.ID), { title: 'Draft flow', justification: LONG_JUSTIFICATION, department: 'IT', neededBy: inDays(14) }, as('alice'))
+    const { data: item } = await POST(`${draft(d.ID)}/items`, { description: 'Dock', quantity: 2, unitPrice: 150 }, as('alice'))
+    await PATCH(`${draft(d.ID)}/items(ID=${item.ID},IsActiveEntity=false)`, { quantity: 4 }, as('alice'))
+
+    const { data: during } = await GET(draft(d.ID), as('alice'))
+    expect(Number(during.totalAmount)).toBe(600)
+
+    const { data: active } = await POST(`${draft(d.ID)}/${NS}.draftActivate`, {}, as('alice'))
+    expect(active).toMatchObject({ IsActiveEntity: true, requester: 'alice', status: 'DRAFT' })
+    expect(active.number).toMatch(/^REQ-\d{4}-\d{4}$/)
+    expect(Number(active.totalAmount)).toBe(600)
+
+    const { data: sent } = await act('alice', d.ID, 'submit')
+    expect(sent.status).toBe('PENDING_APPROVAL')
+  })
+
+  test('a pending requisition cannot be opened for editing', async () => {
+    const r = await submitted('alice')
+    const res = await fails(POST(`${BASE}/Requisitions(ID=${r.ID},IsActiveEntity=true)/${NS}.draftEdit`, { PreserveChanges: true }, as('alice')))
+    expect(res.status).toBe(409)
+  })
+
+  test('only the requester can open a draft of a returned requisition', async () => {
+    const r = await submitted('alice')
+    await act('bob', r.ID, 'return', { comment: 'Add a quote' })
+    const res = await fails(POST(`${BASE}/Requisitions(ID=${r.ID},IsActiveEntity=true)/${NS}.draftEdit`, { PreserveChanges: true }, as('dave')))
+    expect(res.status).toBe(403)
+  })
+
+  test('requester edits a returned requisition in a draft and resubmits', async () => {
+    const r = await submitted('alice')
+    await act('bob', r.ID, 'return', { comment: 'Clarify the department' })
+    await POST(`${BASE}/Requisitions(ID=${r.ID},IsActiveEntity=true)/${NS}.draftEdit`, { PreserveChanges: true }, as('alice'))
+    await PATCH(draft(r.ID), { department: 'IT - CC 4410' }, as('alice'))
+    const { data: saved } = await POST(`${draft(r.ID)}/${NS}.draftActivate`, {}, as('alice'))
+    expect(saved).toMatchObject({ department: 'IT - CC 4410', status: 'RETURNED' })
+
+    const { data: again } = await act('alice', r.ID, 'submit')
+    expect(again.status).toBe('PENDING_APPROVAL')
+    const { data: reviews } = await GET(`${BASE}/AiReviews?$filter=requisition_ID eq ${r.ID}`, as('alice'))
+    expect(reviews.value).toHaveLength(2)
   })
 })
 
@@ -247,7 +300,12 @@ describe('AI review', () => {
     const [review] = await reviewsOf(r.ID)
     expect(review).toMatchObject({ status: 'SUCCESS', model: 'mock-reviewer', promptVersion: 'v1' })
     expect(['APPROVE', 'RETURN']).toContain(review.recommendation)
-    expect(Array.isArray(JSON.parse(review.risks))).toBe(true)
+    const risks = JSON.parse(review.risks)
+    expect(Array.isArray(risks)).toBe(true)
+    expect(review.risksText).toBe(risks.length ? risks.map((r) => `• ${r}`).join('\n') : '—')
+
+    const { data: only } = await GET(`${BASE}/AiReviews(ID=${review.ID},IsActiveEntity=true)?$select=risksText`, as('alice'))
+    expect(only.risksText).toBe(review.risksText)
   })
 
   describe('when the reviewer fails', () => {
@@ -284,7 +342,7 @@ describe('AI review', () => {
 
 describe('i18n', () => {
   const submitAs = (ID, language) =>
-    POST(`${BASE}/Requisitions(${ID})/${NS}.submit`, {}, {
+    POST(`${BASE}/Requisitions(ID=${ID},IsActiveEntity=true)/${NS}.submit`, {}, {
       ...as('alice'),
       headers: { 'Accept-Language': language }
     })
@@ -304,7 +362,7 @@ describe('i18n', () => {
   test('decision errors are translated too', async () => {
     const r = await submitted('alice')
     const { messages } = await fails(
-      POST(`${BASE}/Requisitions(${r.ID})/${NS}.reject`, {}, { ...as('bob'), headers: { 'Accept-Language': 'pt' } })
+      POST(`${BASE}/Requisitions(ID=${r.ID},IsActiveEntity=true)/${NS}.reject`, {}, { ...as('bob'), headers: { 'Accept-Language': 'pt' } })
     )
     expect(messages).toEqual(['Informe um comentário para rejeitar.'])
   })
@@ -315,20 +373,21 @@ describe('i18n', () => {
 describe('editing and audit', () => {
   test('requisition in approval cannot be edited', async () => {
     const r = await submitted('alice')
-    expect((await fails(PATCH(`${BASE}/Requisitions(${r.ID})`, { title: 'Changed' }, as('alice')))).status).toBe(409)
+    expect((await fails(PATCH(`${BASE}/Requisitions(ID=${r.ID},IsActiveEntity=true)`, { title: 'Changed' }, as('alice')))).status).toBe(409)
   })
 
   test('only the requester edits a draft', async () => {
     const r = await create('alice')
-    expect((await fails(PATCH(`${BASE}/Requisitions(${r.ID})`, { title: 'Changed' }, as('dave')))).status).toBe(403)
+    expect((await fails(PATCH(`${BASE}/Requisitions(ID=${r.ID},IsActiveEntity=true)`, { title: 'Changed' }, as('dave')))).status).toBe(403)
   })
 
   test('item changes update the total', async () => {
     const r = await create('alice')
-    const { data: items } = await GET(`${BASE}/Requisitions(${r.ID})/items`, as('alice'))
-    await PATCH(`${BASE}/Items(${items.value[0].ID})`, { quantity: 5 }, as('alice'))
-    const { data } = await GET(`${BASE}/Requisitions(${r.ID})`, as('alice'))
-    expect(Number(data.totalAmount)).toBe(5000)
+    await POST(`${BASE}/Requisitions(ID=${r.ID},IsActiveEntity=true)/items`, { IsActiveEntity: true, description: 'Cable', quantity: 2, unitPrice: 10 }, as('alice'))
+    const { data: items } = await GET(`${BASE}/Requisitions(ID=${r.ID},IsActiveEntity=true)/items?$orderby=description desc`, as('alice'))
+    await PATCH(`${BASE}/Requisitions(ID=${r.ID},IsActiveEntity=true)/items(ID=${items.value[0].ID},IsActiveEntity=true)`, { quantity: 5 }, as('alice'))
+    const { data } = await GET(`${BASE}/Requisitions(ID=${r.ID},IsActiveEntity=true)`, as('alice'))
+    expect(Number(data.totalAmount)).toBe(5020) // 5 x 1000 + 2 x 10
   })
 
   test('every status change is written to the audit log', async () => {

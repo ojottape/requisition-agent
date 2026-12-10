@@ -69,6 +69,59 @@ export default class RequisitionService extends cds.ApplicationService {
     this.after('UPDATE', Requisitions, (_, req) => recalc(req.data.ID))
 
     // ---------------------------------------------------------------
+    // Fiori drafts: the UI edits a draft copy and saves it with
+    // draftActivate, which runs the CREATE / UPDATE handlers above.
+    // ---------------------------------------------------------------
+
+    /** Opening a draft follows the same rule as a direct update. */
+    this.before('EDIT', Requisitions, (req) => assertEditable(req, req.params[0]?.ID ?? req.data.ID))
+
+    /** Keep item amounts and the draft total current while the user types. */
+    const recalcDraft = async (ID) => {
+      if (!ID) return
+      const items = await SELECT.from(Items.drafts).columns('ID', 'quantity', 'unitPrice').where({ requisition_ID: ID })
+      const { lines, totalAmount } = computeTotals(items)
+      for (const { ID: itemID, amount } of lines) await UPDATE(Items.drafts).set({ amount }).where({ ID: itemID })
+      await UPDATE(Requisitions.drafts).set({ totalAmount }).where({ ID })
+    }
+    const draftParentOf = async (req) => {
+      const key = req.params.at(-1)
+      const ID = req.event === 'NEW' ? req.data.ID : typeof key === 'object' ? key.ID : key
+      const row = await SELECT.one.from(Items.drafts).columns('requisition_ID').where({ ID })
+      return row?.requisition_ID
+    }
+
+    // ---------------------------------------------------------------
+    // AI reviews: risks are stored as a JSON array; risksText shows them
+    // one per line in the UI.
+    // ---------------------------------------------------------------
+
+    const { AiReviews } = this.entities
+    const asked = (cols, name) => cols?.some((c) => c === '*' || c.ref?.[0] === name)
+
+    this.before('READ', [AiReviews, AiReviews.drafts], (req) => {
+      const cols = req.query.SELECT.columns
+      if (cols && asked(cols, 'risksText') && !asked(cols, 'risks')) cols.push({ ref: ['risks'] })
+    })
+
+    this.after('READ', [AiReviews, AiReviews.drafts], (rows) => {
+      for (const row of [].concat(rows ?? [])) {
+        if (!row || !('risks' in row)) continue
+        let list
+        try { list = JSON.parse(row.risks ?? '[]') } catch { list = [row.risks] }
+        if (!Array.isArray(list)) list = [String(list)]
+        row.risksText = list.length ? list.map((r) => `• ${r}`).join('\n') : '—'
+      }
+    })
+
+    /** Show the requester on a new draft before it is saved. */
+    this.before('NEW', Requisitions.drafts, (req) => { req.data.requester = req.user.id })
+
+    this.after(['NEW', 'PATCH'], Items.drafts, async (_, req) => recalcDraft(await draftParentOf(req)))
+    this.before('CANCEL', Items.drafts, async (req) => { req._parent = await draftParentOf(req) })
+    this.after('CANCEL', Items.drafts, (_, req) => recalcDraft(req._parent))
+
+    // ---------------------------------------------------------------
     // Items and attachments: guarded by the parent's status
     // ---------------------------------------------------------------
 

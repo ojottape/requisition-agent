@@ -1,0 +1,7 @@
+code;name;descr
+DRAFT;Draft;Being prepared by the requester
+IN_REVIEW;In review;Rules passed, AI review running
+PENDING_APPROVAL;Pending approval;Waiting for the approver's decision
+APPROVED;Approved;Approved by the approver
+REJECTED;Rejected;Rejected by the approver
+RETURNED;Returned;Returned to the requester for changes
