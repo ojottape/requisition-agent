@@ -1,0 +1,4 @@
+ID;number;title;justification;requester;department;neededBy;totalAmount;currency;status;approver
+11111111-0000-4000-8000-000000000001;REQ-2026-0001;Ergonomic office chairs;Replace six broken chairs in the finance office. Current chairs cause back complaints and two are unsafe to use.;alice;Finance;2027-01-20;3900.00;BRL;DRAFT;
+11111111-0000-4000-8000-000000000002;REQ-2026-0002;Laptops for development team;Three new developers join in January and need laptops with 32 GB RAM to run local SAP CAP and Docker workloads.;alice;IT;2027-01-10;18600.00;BRL;PENDING_APPROVAL;carol
+11111111-0000-4000-8000-000000000003;REQ-2026-0003;Printer toner for Q1;Quarterly toner restock for the three shared printers on the second floor, based on last year consumption.;dave;Administration;2026-12-30;1800.00;BRL;APPROVED;bob

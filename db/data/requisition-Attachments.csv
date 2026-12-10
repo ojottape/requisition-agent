@@ -1,0 +1,5 @@
+ID;requisition_ID;type;fileName;textContent
+33333333-0000-4000-8000-000000000001;11111111-0000-4000-8000-000000000002;QUOTE;quote-supplier-a.txt;Supplier A - 3x Laptop 14in 32GB/1TB - unit price BRL 6200.00 - delivery 15 days - valid until 2027-01-31
+33333333-0000-4000-8000-000000000002;11111111-0000-4000-8000-000000000002;QUOTE;quote-supplier-b.txt;Supplier B - 3x Laptop 14in 32GB/1TB - unit price BRL 6550.00 - delivery 10 days - valid until 2027-01-15
+33333333-0000-4000-8000-000000000003;11111111-0000-4000-8000-000000000002;QUOTE;quote-supplier-c.txt;Supplier C - 3x Laptop 14in 32GB/512GB - unit price BRL 5900.00 - delivery 30 days - valid until 2027-02-28
+33333333-0000-4000-8000-000000000004;11111111-0000-4000-8000-000000000002;SPEC;laptop-spec.txt;Minimum spec: 14in display, 32 GB RAM, 1 TB SSD, 3-year on-site warranty.
