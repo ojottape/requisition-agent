@@ -155,6 +155,7 @@ export default class RequisitionService extends cds.ApplicationService {
 
       if (!EDITABLE.includes(requisition.status))
         return req.reject({ status: 409, message: 'SUBMIT_INVALID_STATUS', args: [requisition.status] })
+      if (!req.user.is('Requester')) return req.reject({ status: 403, message: 'NOT_A_REQUESTER' })
       if (requisition.requester !== req.user.id) return req.reject({ status: 403, message: 'ONLY_REQUESTER_CAN_SUBMIT' })
 
       const [items, attachments, limits] = await Promise.all([
@@ -188,6 +189,11 @@ export default class RequisitionService extends cds.ApplicationService {
         if (!requisition) return req.reject({ status: 404, message: 'REQUISITION_NOT_FOUND' })
         if (requisition.status !== 'PENDING_APPROVAL')
           return req.reject({ status: 409, message: 'DECISION_INVALID_STATUS', args: [requisition.status] })
+
+        // Explicit reasons instead of a bare 403: own requisition first (R6), then the role.
+        if (requisition.requester === req.user.id)
+          return req.reject({ status: 403, code: 'R6', message: 'R6_SELF_DECISION' })
+        if (!req.user.is('Approver')) return req.reject({ status: 403, message: 'NOT_AN_APPROVER' })
 
         const { comment } = req.data
         const errors = checkDecision({ requisition, user: req.user.id, action, comment })

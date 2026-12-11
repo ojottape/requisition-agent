@@ -7,18 +7,17 @@ service RequisitionService {
   @odata.draft.enabled
   entity Requisitions   as projection on db.Requisitions
     actions {
-      /** Validate rules R1-R5 and send the requisition to review. */
-      @(requires: 'Requester')
+      // Roles are checked in the handlers, so the user gets a clear message
+      // (for example R6: no decision on your own requisition) instead of a bare 403.
+
+      /** Validate rules R1-R5 and send the requisition to review. Requester role. */
       action submit()                  returns Requisitions;
 
-      /** Approver decisions (R6-R8). Comment is mandatory for reject and return. */
-      @(requires: 'Approver')
+      /** Approver decisions (R6-R8). Approver role. Comment is mandatory for reject and return. */
       action approve(comment : String) returns Requisitions;
 
-      @(requires: 'Approver')
       action reject(comment : String)  returns Requisitions;
 
-      @(requires: 'Approver')
       action ![return](comment : String) returns Requisitions;
     };
 

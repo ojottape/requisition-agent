@@ -171,7 +171,10 @@ describe('submit', () => {
 
   test('only users with the Requester role can submit', async () => {
     const r = await create('alice')
-    expect((await fails(act('bob', r.ID, 'submit'))).status).toBe(403)
+    const { status, codes, messages } = await fails(act('bob', r.ID, 'submit'))
+    expect(status).toBe(403)
+    expect(codes).toEqual(['NOT_A_REQUESTER'])
+    expect(messages[0]).toMatch(/Requester role/)
   })
 })
 
@@ -189,6 +192,24 @@ describe('decisions', () => {
     const { status, codes } = await fails(act('carol', r.ID, 'approve'))
     expect(status).toBe(403)
     expect(codes).toEqual(['R6'])
+  })
+
+  test('R6 comes first: a requester without the Approver role sees the R6 reason, not a bare 403', async () => {
+    const r = await submitted('alice')
+    for (const action of ['approve', 'reject', 'return']) {
+      const { status, codes, messages } = await fails(act('alice', r.ID, action, { comment: 'x' }))
+      expect(status).toBe(403)
+      expect(codes).toEqual(['R6'])
+      expect(messages[0]).toMatch(/You created this requisition/)
+    }
+  })
+
+  test('a user without the Approver role gets an explicit message', async () => {
+    const r = await submitted('alice')
+    const { status, codes, messages } = await fails(act('dave', r.ID, 'approve'))
+    expect(status).toBe(403)
+    expect(codes).toEqual(['NOT_AN_APPROVER'])
+    expect(messages[0]).toMatch(/Approver role/)
   })
 
   test('R6 and R7 pass: assigned approver approves', async () => {
