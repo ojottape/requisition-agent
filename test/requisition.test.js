@@ -485,3 +485,15 @@ describe('S/4HANA transfer', () => {
     expect(codes).toEqual(['TRANSFER_NOT_RETRYABLE'])
   })
 })
+
+// Process KPIs
+
+describe('process KPIs', () => {
+  test('kpis() reads the sample history', async () => {
+    const { data } = await GET(`${BASE}/kpis()`, as('alice'))
+    expect(data.total).toBeGreaterThanOrEqual(11)
+    expect(data.decided).toBeGreaterThanOrEqual(8)
+    expect(data.byStatus.find((s) => s.status === 'APPROVED').count).toBeGreaterThanOrEqual(7)
+    expect(Number(data.aiAgreement)).toBeGreaterThan(0)
+  })
+})

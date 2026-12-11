@@ -27,12 +27,14 @@ stateDiagram-v2
     DRAFT --> IN_REVIEW: submit (R1-R5 pass)
     RETURNED --> IN_REVIEW: submit again
     IN_REVIEW --> PENDING_APPROVAL: AI review done or failed
-    PENDING_APPROVAL --> APPROVED: approve
+    PENDING_APPROVAL --> APPROVED: approve, then created in S/4HANA
     PENDING_APPROVAL --> REJECTED: reject (comment)
     PENDING_APPROVAL --> RETURNED: return (comment)
     APPROVED --> [*]
     REJECTED --> [*]
 ```
+
+After approval, the requisition is created in SAP S/4HANA through the standard purchase requisition API. If that call fails, the approval stays and the approver can retry the transfer.
 
 If the AI call fails, the review is stored as `FAILED` and the requisition still goes to the approver.
 
@@ -76,18 +78,22 @@ flowchart LR
     end
 
     DB[(SQLite<br/>HANA Cloud on BTP)]
+    S4["SAP S/4HANA<br/>API_PURCHASEREQ_PROCESS_SRV"]
 
     LR & OP --> OD --> H
     H --> R
     H --> AI --> M & C & G
     H --> DB
+    H -- after approval --> S4
 ```
 
 - **Data model** ([`db/schema.cds`](db/schema.cds)): requisitions, items, attachments, AI reviews, audit log, approval limits and a translated status code list.
-- **Service** ([`srv/requisition-service.cds`](srv/requisition-service.cds)): one OData V4 service with the actions `submit`, `approve`, `reject` and `return`. Requisitions are draft-enabled, so the UI edits a draft and saves it in one step.
+- **Service** ([`srv/requisition-service.cds`](srv/requisition-service.cds)): one OData V4 service with the actions `submit`, `approve`, `reject`, `return` and `retryTransfer`, and the functions `kpis()` and `me()`. Requisitions are draft-enabled, so the UI edits a draft and saves it in one step.
 - **Authorization**: two roles, `Requester` and `Approver`. The server checks roles, ownership and status on every call. The UI only hides what a user cannot do.
 - **AI layer** ([`srv/ai/`](srv/ai)): one interface, `review(requisition) -> text`. The layer builds the prompt, calls the reviewer, checks that the answer is valid JSON with the expected fields and retries once if it is not. Which reviewer runs is a configuration setting.
+- **S/4HANA integration** ([`srv/s4/transfer.js`](srv/s4/transfer.js)): after approval, a deep insert into `A_PurchaseRequisitionHeader` of `API_PURCHASEREQ_PROCESS_SRV` creates the purchase requisition; its number is stored on the requisition. Locally the API is mocked from a subset model in [`srv/external/`](srv/external) (`cds watch` and the tests start the mock). To connect a real system, import the full EDMX with `cds import` and add a destination.
 - **UI** ([`app/requisitions/`](app/requisitions)): a Fiori elements V4 app (List Report and Object Page) built only from CDS annotations, with labels in English and Portuguese.
+- **Process insights** ([`app/insights/`](app/insights)): cycle time, first-time-right rate, approval rate, agreement between approvers and the AI, and S/4HANA transfer rate. Computed in [`srv/lib/kpis.js`](srv/lib/kpis.js); definitions in [docs/process.md](docs/process.md#7-kpis).
 
 ## Screenshots
 
@@ -98,6 +104,10 @@ flowchart LR
 **AI review and history.** The recommendation is shown in green (approve) or orange (needs attention), with the risks found.
 
 ![AI review](docs/screenshots/ai-review.png)
+
+**Process insights.** Opened from the "Insights" link in the header. The sample data includes a history of past requisitions.
+
+![Process insights](docs/screenshots/insights.png)
 
 ## About the AI reviewers
 
@@ -150,7 +160,9 @@ The tests use `@cap-js/cds-test` and Jest. They run over HTTP against an in-memo
 - every rule, R1 to R8, with the error code returned;
 - status changes, roles and ownership;
 - the Fiori draft flow (create, edit, save, submit);
-- the AI layer: valid and invalid answers, retry, failure, and that a failed review does not block the process.
+- the AI layer: valid and invalid answers, retry, failure, and that a failed review does not block the process;
+- the S/4HANA transfer: payload, success, failure and retry;
+- the KPI definitions.
 
 [`test/requests.http`](test/requests.http) has ready-made calls for the VS Code REST Client.
 
@@ -182,11 +194,16 @@ db/data/               sample data (CSV)
 srv/                   service definition and handlers
 srv/lib/rules.js       business rules R1-R8
 srv/ai/                AI review layer and reviewers
+srv/s4/                S/4HANA transfer
+srv/external/          S/4HANA API model (subset) and its local mock
+srv/lib/kpis.js        process KPIs
+app/insights/          process insights page
+docs/process.md        process design, fit-gap, KPIs
 _i18n/                 labels and messages (EN, PT)
 test/                  automated tests and HTTP requests
 ```
 
 ## Roadmap
 
-- Deploy to SAP BTP (Cloud Foundry) with SAP HANA Cloud and XSUAA.
+- Deploy to SAP BTP (Cloud Foundry) with SAP HANA Cloud, XSUAA and a destination to S/4HANA.
 - `SapGenAiHubReviewer` using SAP Generative AI Hub.

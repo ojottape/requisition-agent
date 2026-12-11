@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Process Insights</title>
+  <style>
+    :root {
+      --bg: #f5f6f7; --card: #fff; --ink: #1d2d3e; --muted: #556b82; --line: #d9d9d9;
+      --blue: #0070f2; --green: #256f3a; --amber: #e76500; --red: #aa0808; --grey: #758ca4;
+      font-family: "72", "Segoe UI", Arial, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--bg); color: var(--ink); }
+    header { display: flex; align-items: center; gap: 1rem; height: 2.75rem; padding: 0 2rem; background: #fff; border-bottom: 1px solid var(--line); }
+    header h1 { font-size: 1rem; margin: 0; margin-right: auto; }
+    header a { color: var(--blue); text-decoration: none; font-size: .875rem; }
+    main { max-width: 1200px; margin: 0 auto; padding: 2rem; }
+    h2 { font-size: 1.25rem; margin: 0 0 .25rem; }
+    .lead { color: var(--muted); margin: 0 0 1.5rem; font-size: .875rem; }
+    .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 1rem; margin-bottom: 2rem; }
+    .tile { background: var(--card); border-radius: 1rem; padding: 1.25rem; box-shadow: 0 0 0 1px rgba(0,0,0,.04), 0 2px 6px rgba(0,0,0,.06); }
+    .tile .label { font-size: .875rem; color: var(--muted); }
+    .tile .value { font-size: 2.25rem; font-weight: 700; margin: .5rem 0 .25rem; font-variant-numeric: tabular-nums; }
+    .tile .hint { font-size: .75rem; color: var(--muted); line-height: 1.4; }
+    .panel { background: var(--card); border-radius: 1rem; padding: 1.5rem; box-shadow: 0 0 0 1px rgba(0,0,0,.04), 0 2px 6px rgba(0,0,0,.06); }
+    .row { display: grid; grid-template-columns: 180px 1fr 40px; align-items: center; gap: .75rem; margin: .6rem 0; font-size: .875rem; }
+    .track { background: #eef1f4; border-radius: 4px; height: 14px; }
+    .bar { height: 14px; border-radius: 4px; }
+    .count { text-align: right; font-variant-numeric: tabular-nums; }
+    footer { color: var(--muted); font-size: .75rem; margin-top: 1.5rem; }
+    footer a { color: var(--blue); }
+  </style>
+</head>
+<body>
+  <header>
+    <h1 id="title">Process Insights</h1>
+    <a id="back" href="../requisitions/webapp/index.html">Back to requisitions</a>
+  </header>
+  <main>
+    <h2 id="kpiTitle">How the approval process performs</h2>
+    <p class="lead" id="lead"></p>
+    <div class="tiles" id="tiles"></div>
+    <div class="panel">
+      <h2 id="statusTitle">Requisitions by status</h2>
+      <div id="bars"></div>
+    </div>
+    <footer id="footer"></footer>
+  </main>
+  <script>
+    (async () => {
+      const lang = new URLSearchParams(location.search).get('sap-language') ?? navigator.language
+      const pt = lang.toLowerCase().startsWith('pt')
+      const T = pt ? {
+        title: 'Indicadores do Processo', back: 'Voltar às requisições', kpiTitle: 'Desempenho do processo de aprovação',
+        lead: (n, d) => `${n} requisições, ${d} com decisão final.`,
+        cycle: 'Tempo de ciclo', cycleHint: 'Média em horas do primeiro envio à decisão final.',
+        ftr: 'Certas na primeira vez', ftrHint: 'Decididas sem nenhuma devolução.',
+        approval: 'Taxa de aprovação', approvalHint: 'Aprovadas sobre todas as decididas.',
+        ai: 'Concordância com a IA', aiHint: (n) => `Decisões que seguiram a recomendação da IA (${n} decisões).`,
+        s4: 'Envio ao S/4HANA', s4Hint: 'Aprovadas que já viraram requisição no S/4HANA.',
+        statusTitle: 'Requisições por status', footer: 'Definições em', hours: 'h',
+        status: { DRAFT: 'Rascunho', IN_REVIEW: 'Em análise', PENDING_APPROVAL: 'Aguardando aprovação', APPROVED: 'Aprovada', REJECTED: 'Rejeitada', RETURNED: 'Devolvida' }
+      } : {
+        title: 'Process Insights', back: 'Back to requisitions', kpiTitle: 'How the approval process performs',
+        lead: (n, d) => `${n} requisitions, ${d} with a final decision.`,
+        cycle: 'Cycle time', cycleHint: 'Average hours from first submit to final decision.',
+        ftr: 'First time right', ftrHint: 'Decided without being returned.',
+        approval: 'Approval rate', approvalHint: 'Approved out of all decided.',
+        ai: 'AI agreement', aiHint: (n) => `Decisions that followed the AI recommendation (${n} decisions).`,
+        s4: 'S/4HANA transfer', s4Hint: 'Approved requisitions already created in S/4HANA.',
+        statusTitle: 'Requisitions by status', footer: 'Definitions in', hours: 'h',
+        status: { DRAFT: 'Draft', IN_REVIEW: 'In review', PENDING_APPROVAL: 'Pending approval', APPROVED: 'Approved', REJECTED: 'Rejected', RETURNED: 'Returned' }
+      }
+      for (const id of ['title', 'back', 'kpiTitle', 'statusTitle']) document.getElementById(id).textContent = T[id]
+      document.title = T.title
+
+      const res = await fetch('/odata/v4/requisition/kpis()', { headers: { Accept: 'application/json' } })
+      if (!res.ok) return
+      const k = await res.json()
+
+      const pct = (v) => (v === null ? '—' : `${Math.round(Number(v) * 100)}%`)
+      const hours = (v) => (v === null ? '—' : `${Number(v).toLocaleString(pt ? 'pt-BR' : 'en-US')} ${T.hours}`)
+      document.getElementById('lead').textContent = T.lead(k.total, k.decided)
+
+      const tiles = [
+        [T.cycle, hours(k.avgCycleHours), T.cycleHint],
+        [T.ftr, pct(k.firstTimeRight), T.ftrHint],
+        [T.approval, pct(k.approvalRate), T.approvalHint],
+        [T.ai, pct(k.aiAgreement), T.aiHint(k.aiDecisions)],
+        [T.s4, pct(k.s4TransferRate), T.s4Hint]
+      ]
+      const el = (tag, cls, text) => Object.assign(document.createElement(tag), { className: cls, textContent: text ?? '' })
+      document.getElementById('tiles').append(...tiles.map(([label, value, hint]) => {
+        const tile = el('div', 'tile')
+        tile.append(el('div', 'label', label), el('div', 'value', value), el('div', 'hint', hint))
+        return tile
+      }))
+
+      const order = ['DRAFT', 'IN_REVIEW', 'PENDING_APPROVAL', 'RETURNED', 'APPROVED', 'REJECTED']
+      const colors = { DRAFT: 'var(--grey)', IN_REVIEW: 'var(--blue)', PENDING_APPROVAL: 'var(--amber)', RETURNED: 'var(--amber)', APPROVED: 'var(--green)', REJECTED: 'var(--red)' }
+      const max = Math.max(1, ...k.byStatus.map((s) => s.count))
+      document.getElementById('bars').append(...order.map((status) => {
+        const count = k.byStatus.find((s) => s.status === status)?.count ?? 0
+        const row = el('div', 'row')
+        const track = el('div', 'track'), bar = el('div', 'bar')
+        Object.assign(bar.style, { width: `${(100 * count) / max}%`, background: colors[status] })
+        track.append(bar)
+        row.append(el('span', '', T.status[status]), track, el('span', 'count', String(count)))
+        return row
+      }))
+
+      const footer = document.getElementById('footer')
+      footer.append(`${T.footer} `)
+      footer.append(Object.assign(document.createElement('a'), { href: 'https://github.com/ojottape/requisition-agent/blob/main/docs/process.md#7-kpis', textContent: 'docs/process.md' }))
+    })()
+  </script>
+</body>
+</html>
