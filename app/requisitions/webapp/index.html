@@ -4,7 +4,34 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Purchase Requisitions</title>
-  <style>html, body, body > div, #container, #container-uiarea { height: 100%; }</style>
+  <style>
+    html, body { height: 100%; margin: 0; }
+    body { display: flex; flex-direction: column; }
+    /* The Fiori elements app fills the space below the user bar. */
+    #app { flex: 1; min-height: 0; }
+    #app > div, #container, #container-uiarea { height: 100%; }
+
+    /* User bar: shows who is logged in and their roles. */
+    #user-bar {
+      display: flex; align-items: center; gap: 0.75rem; flex: none;
+      height: 2.75rem; padding: 0 1rem 0 2rem;
+      background: var(--sapShellColor, #fff); color: var(--sapShell_TextColor, #1d2d3e);
+      border-bottom: 1px solid var(--sapShell_BorderColor, #d9d9d9);
+      font-family: var(--sapFontFamily, "72", Arial, sans-serif); font-size: 0.875rem;
+    }
+    #user-bar .app-title { font-weight: bold; font-size: 1rem; margin-right: auto; }
+    #user-bar .avatar {
+      width: 2rem; height: 2rem; border-radius: 50%; display: grid; place-items: center;
+      color: #fff; font-weight: bold; text-transform: uppercase;
+    }
+    #user-bar .user-name { font-weight: bold; }
+    #user-bar .role {
+      padding: 0.125rem 0.5rem; border-radius: 0.75rem; font-size: 0.75rem;
+      background: var(--sapInformationBackgroundColor, #e5f0fa); color: var(--sapInformativeTextColor, #0a3b7a);
+    }
+    #user-bar .role.approver { background: var(--sapSuccessBackground, #f5fae5); color: var(--sapPositiveTextColor, #256f3a); }
+    #user-bar .hint { cursor: help; color: var(--sapContent_LabelColor, #556b82); }
+  </style>
   <script
     id="sap-ui-bootstrap"
     src="https://ui5.sap.com/1.136.0/resources/sap-ui-core.js"
@@ -17,12 +44,47 @@
   ></script>
 </head>
 <body class="sapUiBody sapUiSizeCompact" id="content">
-  <div
-    data-sap-ui-component
-    data-name="requisitions"
-    data-id="container"
-    data-settings='{ "id": "requisitions" }'
-    data-handle-validation="true"
-  ></div>
+  <header id="user-bar" aria-label="Logged-in user">
+    <span class="app-title" id="app-title">Purchase Requisitions</span>
+  </header>
+  <main id="app">
+    <div
+      data-sap-ui-component
+      data-name="requisitions"
+      data-id="container"
+      data-settings='{ "id": "requisitions" }'
+      data-handle-validation="true"
+    ></div>
+  </main>
+  <script>
+    // Show who is logged in, so it is clear which actions apply.
+    (async () => {
+      const pt = navigator.language.toLowerCase().startsWith('pt')
+      const text = pt
+        ? { title: 'Requisições de Compra', as: 'Logado como', Requester: 'Solicitante', Approver: 'Aprovador',
+            hint: 'Para entrar com outro usuário, abra uma janela anônima.' }
+        : { title: 'Purchase Requisitions', as: 'Logged in as', Requester: 'Requester', Approver: 'Approver',
+            hint: 'To log in as another user, open a private window.' }
+      document.getElementById('app-title').textContent = text.title
+
+      const res = await fetch('/odata/v4/requisition/me()', { headers: { Accept: 'application/json' } })
+      if (!res.ok) return
+      const { id, roles = [] } = await res.json()
+
+      const colors = ['#0070f2', '#c35500', '#7858ff', '#188918', '#d1007a']
+      const color = colors[[...id].reduce((sum, c) => sum + c.charCodeAt(0), 0) % colors.length]
+      const el = (tag, cls, content) => Object.assign(document.createElement(tag), { className: cls, textContent: content })
+
+      const bar = document.getElementById('user-bar')
+      bar.append(el('span', '', text.as))
+      const avatar = el('span', 'avatar', id[0])
+      avatar.style.background = color
+      bar.append(avatar, el('span', 'user-name', id))
+      for (const role of roles) bar.append(el('span', `role ${role.toLowerCase()}`, text[role] ?? role))
+      const hint = el('span', 'hint', 'ⓘ')
+      hint.title = text.hint
+      bar.append(hint)
+    })()
+  </script>
 </body>
 </html>

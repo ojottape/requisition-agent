@@ -36,6 +36,12 @@ service RequisitionService {
 
   @readonly
   entity AuditLog       as projection on db.AuditLog;
+
+  /** The logged-in user and their roles, shown in the UI header. */
+  function me() returns {
+    id    : String;
+    roles : many String;
+  };
 }
 
 // Fields maintained by the server, never by the client.

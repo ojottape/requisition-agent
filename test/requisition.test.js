@@ -212,6 +212,11 @@ describe('decisions', () => {
     expect(messages[0]).toMatch(/Approver role/)
   })
 
+  test('me() returns the logged-in user and roles', async () => {
+    expect((await GET(`${BASE}/me()`, as('carol'))).data).toMatchObject({ id: 'carol', roles: ['Requester', 'Approver'] })
+    expect((await GET(`${BASE}/me()`, as('bob'))).data).toMatchObject({ id: 'bob', roles: ['Approver'] })
+  })
+
   test('UI flags depend on the logged-in user', async () => {
     const flags = async (user, ID) =>
       (await GET(`${BASE}/Requisitions(ID=${ID},IsActiveEntity=true)?$select=canSubmit,canDecide,isLocked`, as(user))).data

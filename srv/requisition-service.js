@@ -148,6 +148,11 @@ export default class RequisitionService extends cds.ApplicationService {
     // submit: R1-R5, then AI review
     // ---------------------------------------------------------------
 
+    this.on('me', (req) => ({
+      id: req.user.id,
+      roles: ['Requester', 'Approver'].filter((role) => req.user.is(role))
+    }))
+
     this.on('submit', Requisitions, async (req) => {
       const requisition = await SELECT.one.from(req.subject)
       if (!requisition) return req.reject({ status: 404, message: 'REQUISITION_NOT_FOUND' })
