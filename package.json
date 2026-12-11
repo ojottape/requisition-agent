@@ -63,6 +63,19 @@
             ]
           }
         }
+      },
+      "API_PURCHASEREQ_PROCESS_SRV": {
+        "kind": "odata-v2",
+        "model": "srv/external/API_PURCHASEREQ_PROCESS_SRV"
+      }
+    },
+    "requisition": {
+      "s4": {
+        "type": "NB",
+        "plant": "1010",
+        "purchasingGroup": "001",
+        "materialGroup": "L001",
+        "unit": "EA"
       }
     }
   },

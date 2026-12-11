@@ -12,6 +12,7 @@ service RequisitionService {
       action approve(comment : String) returns Requisitions; // Approver, rules R6-R8
       action reject(comment : String)  returns Requisitions;
       action ![return](comment : String) returns Requisitions;
+      action retryTransfer()           returns Requisitions; // Approver, after a failed S/4HANA transfer
     };
 
   entity Items          as projection on db.Items;
@@ -44,6 +45,8 @@ annotate RequisitionService.Requisitions with {
   currency    @readonly; // one currency per requisition (BRL)
   status      @readonly;
   approver    @readonly;
+  s4Number    @readonly;
+  s4Status    @readonly;
 };
 
 annotate RequisitionService.Items with {

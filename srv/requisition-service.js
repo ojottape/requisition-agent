@@ -2,6 +2,7 @@ import cds from '@sap/cds'
 import { checkSubmit, checkDecision, computeTotals } from './lib/rules.js'
 import { createReviewer } from './ai/index.js'
 import { runReview } from './ai/review.js'
+import { transfer } from './s4/transfer.js'
 
 const EDITABLE = ['DRAFT', 'RETURNED']
 const DECISIONS = {
@@ -184,11 +185,48 @@ export default class RequisitionService extends cds.ApplicationService {
 
         await UPDATE(Requisitions, requisition.ID).with({ status })
         await audit(requisition.ID, auditAction, req.user.id, comment)
+        if (status === 'APPROVED') await this.transferToS4(requisition.ID)
         return SELECT.one.from(Requisitions, requisition.ID)
       })
     }
 
+    this.on('retryTransfer', Requisitions, async (req) => {
+      const requisition = await SELECT.one.from(req.subject)
+      if (!requisition) return req.reject({ status: 404, message: 'REQUISITION_NOT_FOUND' })
+      if (requisition.status !== 'APPROVED' || requisition.s4Status !== 'FAILED')
+        return req.reject({ status: 409, message: 'TRANSFER_NOT_RETRYABLE' })
+      if (requisition.approver !== req.user.id)
+        return req.reject({ status: 403, message: 'R7_NOT_ASSIGNED_APPROVER', args: [requisition.approver] })
+
+      await this.transferToS4(requisition.ID)
+      return SELECT.one.from(Requisitions, requisition.ID)
+    })
+
     return super.init()
+  }
+
+  /**
+   * Creates the approved requisition in S/4HANA. A failure does not undo the
+   * approval: it is recorded and the approver can retry.
+   */
+  async transferToS4(ID) {
+    const { Requisitions, Items, AuditLog } = this.entities
+    const [requisition, items] = await Promise.all([
+      SELECT.one.from(Requisitions, ID),
+      SELECT.from(Items).where({ requisition_ID: ID }).orderBy('createdAt')
+    ])
+    const result = await transfer(requisition, items, this.s4)
+
+    await UPDATE(Requisitions, ID).with({ s4Status: result.status, s4Number: result.number ?? null })
+    await INSERT.into(AuditLog).entries({
+      requisition_ID: ID,
+      action: result.status === 'TRANSFERRED' ? 'S4_TRANSFER' : 'S4_TRANSFER_FAILED',
+      actor: 'system',
+      note: result.status === 'TRANSFERRED'
+        ? `Purchase requisition ${result.number} created in S/4HANA`
+        : `S/4HANA transfer failed: ${String(result.error).slice(0, 300)}`
+    })
+    if (result.status === 'FAILED') cds.log('s4').warn(`Transfer of ${ID} failed: ${result.error}`)
   }
 
   /**

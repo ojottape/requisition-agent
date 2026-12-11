@@ -27,6 +27,9 @@ annotate service.Requisitions with {
   canSubmit     @UI.Hidden;
   canDecide     @UI.Hidden;
   isLocked      @UI.Hidden;
+  canRetryTransfer @UI.Hidden;
+  s4Number      @title: '{i18n>S4Number}';
+  s4Status      @title: '{i18n>S4Status}';
   createdAt     @title: '{i18n>CreatedAt}';
 };
 
@@ -129,7 +132,8 @@ annotate service.Requisitions with @(
     { $Type: 'UI.DataFieldForAction', Action: 'RequisitionService.submit',  Label: '{i18n>Submit}' },
     { $Type: 'UI.DataFieldForAction', Action: 'RequisitionService.approve', Label: '{i18n>Approve}' },
     { $Type: 'UI.DataFieldForAction', Action: 'RequisitionService.return',  Label: '{i18n>Return}' },
-    { $Type: 'UI.DataFieldForAction', Action: 'RequisitionService.reject',  Label: '{i18n>Reject}' }
+    { $Type: 'UI.DataFieldForAction', Action: 'RequisitionService.reject',  Label: '{i18n>Reject}' },
+    { $Type: 'UI.DataFieldForAction', Action: 'RequisitionService.retryTransfer', Label: '{i18n>RetryTransfer}' }
   ],
 
   UI.FieldGroup #general: { Data: [
@@ -138,7 +142,9 @@ annotate service.Requisitions with @(
     { Value: neededBy },
     { Value: currency },
     { Value: requester },
-    { Value: createdAt }
+    { Value: createdAt },
+    { Value: s4Number },
+    { Value: s4Status }
   ] },
   UI.FieldGroup #justification: { Data: [ { Value: justification } ] },
 
@@ -174,7 +180,7 @@ annotate service.Requisitions actions {
   approve @(
     Core.OperationAvailable: { $edmJson: { $And: [ { $Path: 'in/canDecide' }, { $Path: 'in/IsActiveEntity' } ] } },
     Common.SideEffects: {
-      TargetProperties: [ 'in/status', 'in/statusCriticality', 'in/canSubmit', 'in/canDecide', 'in/isLocked' ],
+      TargetProperties: [ 'in/s4Number', 'in/s4Status', 'in/canRetryTransfer', 'in/status', 'in/statusCriticality', 'in/canSubmit', 'in/canDecide', 'in/isLocked' ],
       TargetEntities  : [ 'in/auditLog' ]
     }
   );
@@ -182,6 +188,13 @@ annotate service.Requisitions actions {
     Core.OperationAvailable: { $edmJson: { $And: [ { $Path: 'in/canDecide' }, { $Path: 'in/IsActiveEntity' } ] } },
     Common.SideEffects: {
       TargetProperties: [ 'in/status', 'in/statusCriticality', 'in/canSubmit', 'in/canDecide', 'in/isLocked' ],
+      TargetEntities  : [ 'in/auditLog' ]
+    }
+  );
+  retryTransfer @(
+    Core.OperationAvailable: { $edmJson: { $And: [ { $Path: 'in/canRetryTransfer' }, { $Path: 'in/IsActiveEntity' } ] } },
+    Common.SideEffects: {
+      TargetProperties: [ 'in/s4Number', 'in/s4Status', 'in/canRetryTransfer' ],
       TargetEntities  : [ 'in/auditLog' ]
     }
   );
