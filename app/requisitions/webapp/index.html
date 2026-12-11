@@ -59,7 +59,8 @@
   <script>
     // Show who is logged in, so it is clear which actions apply.
     (async () => {
-      const pt = navigator.language.toLowerCase().startsWith('pt')
+      const lang = new URLSearchParams(location.search).get('sap-language') ?? navigator.language
+      const pt = lang.toLowerCase().startsWith('pt')
       const text = pt
         ? { title: 'Requisições de Compra', as: 'Logado como', Requester: 'Solicitante', Approver: 'Aprovador',
             hint: 'Para entrar com outro usuário, abra uma janela anônima.' }
