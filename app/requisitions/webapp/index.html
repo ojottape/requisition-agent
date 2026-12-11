@@ -69,7 +69,7 @@
             hint: 'To log in as another user, open a private window.', insights: 'Insights' }
       document.getElementById('app-title').textContent = text.title
 
-      const res = await fetch('/odata/v4/requisition/me()', { headers: { Accept: 'application/json' } })
+      const res = await fetch(new URL('/odata/v4/requisition/me()', location.origin), { headers: { Accept: 'application/json' } })
       if (!res.ok) return
       const { id, roles = [] } = await res.json()
 
