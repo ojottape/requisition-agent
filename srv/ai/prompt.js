@@ -8,7 +8,7 @@ export const PROMPT_VERSION = 'v1'
 
 export const RECOMMENDATIONS = ['APPROVE', 'RETURN']
 
-/** JSON schema of the expected answer (also sent to providers that support structured outputs). */
+/** Expected answer; also sent as a structured-output schema where the provider supports it. */
 export const REVIEW_SCHEMA = {
   type: 'object',
   properties: {

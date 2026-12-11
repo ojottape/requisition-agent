@@ -4,9 +4,9 @@ import { MockReviewer } from './mock-reviewer.js'
 /**
  * Create the AiReviewer chosen in configuration:
  *
- *   cds.requires['ai-reviewer'] = { kind: 'mock' | 'claude' | 'sap-genai-hub', ...options }
+ *   cds.requires['ai-reviewer'] = { kind: 'mock' | 'claude', ...options }
  *
- * Default is 'mock'. Run with the Claude reviewer:  cds watch --profile claude
+ * Default is 'mock'. Claude: cds watch --profile claude
  */
 export async function createReviewer(config = cds.env.requires?.['ai-reviewer'] ?? {}) {
   const { kind = 'mock', ...options } = config
@@ -16,15 +16,12 @@ export async function createReviewer(config = cds.env.requires?.['ai-reviewer'] 
       return new MockReviewer()
 
     case 'claude': {
-      // Loaded on demand, so the SDK is not needed when the mock is in use.
+      // Loaded on demand: the SDK is only needed for this reviewer.
       const { ClaudeReviewer } = await import('./claude-reviewer.js')
       return new ClaudeReviewer(options)
     }
 
-    case 'sap-genai-hub':
-      throw new Error('ai-reviewer kind "sap-genai-hub" is not implemented yet (phase 3b).')
-
     default:
-      throw new Error(`Unknown ai-reviewer kind "${kind}". Use mock, claude or sap-genai-hub.`)
+      throw new Error(`Unknown ai-reviewer kind "${kind}". Use mock or claude.`)
   }
 }

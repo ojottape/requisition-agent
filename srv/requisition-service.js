@@ -12,19 +12,19 @@ const DECISIONS = {
 
 export default class RequisitionService extends cds.ApplicationService {
   async init() {
-    const { Requisitions, Items, Attachments, ApprovalLimits, AuditLog } = this.entities
+    const { Requisitions, Items, Attachments, AiReviews, ApprovalLimits, AuditLog } = this.entities
 
-    /** AiReviewer chosen by configuration (cds.requires['ai-reviewer']). Tests may replace it. */
+    // Chosen by cds.requires['ai-reviewer']; tests replace it with a stub.
     this.reviewer = await createReviewer()
 
-    // ---------------------------------------------------------------
-    // Helpers
-    // ---------------------------------------------------------------
+    this.on('me', (req) => ({
+      id: req.user.id,
+      roles: ['Requester', 'Approver'].filter((role) => req.user.is(role))
+    }))
 
     const audit = (requisition_ID, action, actor, note) =>
       INSERT.into(AuditLog).entries({ requisition_ID, action, actor, note })
 
-    /** Recompute item amounts and the header total from the database. */
     const recalc = async (ID) => {
       const items = await SELECT.from(Items).columns('ID', 'quantity', 'unitPrice').where({ requisition_ID: ID })
       const { lines, totalAmount } = computeTotals(items)
@@ -32,7 +32,7 @@ export default class RequisitionService extends cds.ApplicationService {
       await UPDATE(Requisitions, ID).with({ totalAmount })
     }
 
-    /** Requisition data can change only in DRAFT or RETURNED, and only by its requester. */
+    // Only the requester can change a requisition, and only in DRAFT or RETURNED.
     const assertEditable = async (req, ID) => {
       const r = await SELECT.one.from(Requisitions).columns('status', 'requester').where({ ID })
       if (!r) return req.reject({ status: 404, message: 'REQUISITION_NOT_FOUND' })
@@ -46,9 +46,7 @@ export default class RequisitionService extends cds.ApplicationService {
       return prefix + String(n + 1).padStart(4, '0')
     }
 
-    // ---------------------------------------------------------------
-    // Requisition CRUD
-    // ---------------------------------------------------------------
+    // Requisitions
 
     this.before('CREATE', Requisitions, async (req) => {
       const { lines, totalAmount } = computeTotals(req.data.items)
@@ -68,15 +66,10 @@ export default class RequisitionService extends cds.ApplicationService {
 
     this.after('UPDATE', Requisitions, (_, req) => recalc(req.data.ID))
 
-    // ---------------------------------------------------------------
-    // Fiori drafts: the UI edits a draft copy and saves it with
-    // draftActivate, which runs the CREATE / UPDATE handlers above.
-    // ---------------------------------------------------------------
-
-    /** Opening a draft follows the same rule as a direct update. */
+    // Fiori drafts. Saving a draft (draftActivate) runs the CREATE / UPDATE handlers above.
     this.before('EDIT', Requisitions, (req) => assertEditable(req, req.params[0]?.ID ?? req.data.ID))
 
-    /** Keep item amounts and the draft total current while the user types. */
+    // Keeps the draft total current while the user edits items.
     const recalcDraft = async (ID) => {
       if (!ID) return
       const items = await SELECT.from(Items.drafts).columns('ID', 'quantity', 'unitPrice').where({ requisition_ID: ID })
@@ -84,6 +77,7 @@ export default class RequisitionService extends cds.ApplicationService {
       for (const { ID: itemID, amount } of lines) await UPDATE(Items.drafts).set({ amount }).where({ ID: itemID })
       await UPDATE(Requisitions.drafts).set({ totalAmount }).where({ ID })
     }
+
     const draftParentOf = async (req) => {
       const key = req.params.at(-1)
       const ID = req.event === 'NEW' ? req.data.ID : typeof key === 'object' ? key.ID : key
@@ -91,12 +85,12 @@ export default class RequisitionService extends cds.ApplicationService {
       return row?.requisition_ID
     }
 
-    // ---------------------------------------------------------------
-    // AI reviews: risks are stored as a JSON array; risksText shows them
-    // one per line in the UI.
-    // ---------------------------------------------------------------
+    this.before('NEW', Requisitions.drafts, (req) => { req.data.requester = req.user.id })
+    this.after(['NEW', 'PATCH'], Items.drafts, async (_, req) => recalcDraft(await draftParentOf(req)))
+    this.before('CANCEL', Items.drafts, async (req) => { req._parent = await draftParentOf(req) })
+    this.after('CANCEL', Items.drafts, (_, req) => recalcDraft(req._parent))
 
-    const { AiReviews } = this.entities
+    // AI reviews store risks as a JSON array; risksText lists them one per line for the UI.
     const asked = (cols, name) => cols?.some((c) => c === '*' || c.ref?.[0] === name)
 
     this.before('READ', [AiReviews, AiReviews.drafts], (req) => {
@@ -114,16 +108,7 @@ export default class RequisitionService extends cds.ApplicationService {
       }
     })
 
-    /** Show the requester on a new draft before it is saved. */
-    this.before('NEW', Requisitions.drafts, (req) => { req.data.requester = req.user.id })
-
-    this.after(['NEW', 'PATCH'], Items.drafts, async (_, req) => recalcDraft(await draftParentOf(req)))
-    this.before('CANCEL', Items.drafts, async (req) => { req._parent = await draftParentOf(req) })
-    this.after('CANCEL', Items.drafts, (_, req) => recalcDraft(req._parent))
-
-    // ---------------------------------------------------------------
-    // Items and attachments: guarded by the parent's status
-    // ---------------------------------------------------------------
+    // Items and attachments follow the edit rules of their requisition.
 
     const parentOf = async (entity, req) => {
       if (req.event === 'CREATE') return req.data.requisition_ID
@@ -144,15 +129,7 @@ export default class RequisitionService extends cds.ApplicationService {
       })
     }
 
-    // ---------------------------------------------------------------
-    // submit: R1-R5, then AI review
-    // ---------------------------------------------------------------
-
-    this.on('me', (req) => ({
-      id: req.user.id,
-      roles: ['Requester', 'Approver'].filter((role) => req.user.is(role))
-    }))
-
+    // submit: rules R1-R5, then the AI review
     this.on('submit', Requisitions, async (req) => {
       const requisition = await SELECT.one.from(req.subject)
       if (!requisition) return req.reject({ status: 404, message: 'REQUISITION_NOT_FOUND' })
@@ -184,9 +161,7 @@ export default class RequisitionService extends cds.ApplicationService {
       return SELECT.one.from(Requisitions, ID)
     })
 
-    // ---------------------------------------------------------------
-    // approve / reject / return: R6-R8
-    // ---------------------------------------------------------------
+    // approve / reject / return: rules R6-R8
 
     for (const [action, { status, audit: auditAction }] of Object.entries(DECISIONS)) {
       this.on(action, Requisitions, async (req) => {
@@ -195,7 +170,7 @@ export default class RequisitionService extends cds.ApplicationService {
         if (requisition.status !== 'PENDING_APPROVAL')
           return req.reject({ status: 409, message: 'DECISION_INVALID_STATUS', args: [requisition.status] })
 
-        // Explicit reasons instead of a bare 403: own requisition first (R6), then the role.
+        // R6 is checked before the role so a requester gets the specific reason.
         if (requisition.requester === req.user.id)
           return req.reject({ status: 403, code: 'R6', message: 'R6_SELF_DECISION' })
         if (!req.user.is('Approver')) return req.reject({ status: 403, message: 'NOT_AN_APPROVER' })
@@ -217,10 +192,8 @@ export default class RequisitionService extends cds.ApplicationService {
   }
 
   /**
-   * AI review of an IN_REVIEW requisition, then move it to PENDING_APPROVAL.
-   *
-   * The AI is advisory and never blocks the process: if the reviewer fails
-   * or answers invalid JSON twice, the review is stored as FAILED and the
+   * Reviews an IN_REVIEW requisition and moves it to PENDING_APPROVAL.
+   * The review is advisory: if it fails, it is stored as FAILED and the
    * requisition still goes to the approver.
    */
   async review(ID) {

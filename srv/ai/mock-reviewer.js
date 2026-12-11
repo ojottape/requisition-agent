@@ -1,3 +1,5 @@
+import { daysBetween, today } from '../lib/rules.js'
+
 /**
  * Deterministic AiReviewer for tests and local development. No network, no key.
  *
@@ -17,7 +19,7 @@ export class MockReviewer {
 
     const risks = []
     if (neededBy) {
-      const days = Math.round((Date.parse(neededBy) - Date.parse(new Date().toISOString().slice(0, 10))) / 86400000)
+      const days = daysBetween(today(), neededBy)
       if (days < 14) risks.push(`Short lead time: needed in ${days} days.`)
     }
     if (justification.length < 100) risks.push('Justification is brief; the business need may be unclear to the approver.')

@@ -7,17 +7,10 @@ service RequisitionService {
   @odata.draft.enabled
   entity Requisitions   as projection on db.Requisitions
     actions {
-      // Roles are checked in the handlers, so the user gets a clear message
-      // (for example R6: no decision on your own requisition) instead of a bare 403.
-
-      /** Validate rules R1-R5 and send the requisition to review. Requester role. */
-      action submit()                  returns Requisitions;
-
-      /** Approver decisions (R6-R8). Approver role. Comment is mandatory for reject and return. */
-      action approve(comment : String) returns Requisitions;
-
+      // Roles are checked in the handlers to return a specific message instead of a plain 403.
+      action submit()                  returns Requisitions; // Requester, rules R1-R5
+      action approve(comment : String) returns Requisitions; // Approver, rules R6-R8
       action reject(comment : String)  returns Requisitions;
-
       action ![return](comment : String) returns Requisitions;
     };
 
@@ -27,7 +20,6 @@ service RequisitionService {
   @readonly
   entity AiReviews      as projection on db.AiReviews {
     *,
-    /** risks as one bullet per line, for display. */
     virtual null as risksText : String
   };
 
@@ -37,19 +29,19 @@ service RequisitionService {
   @readonly
   entity AuditLog       as projection on db.AuditLog;
 
-  /** The logged-in user and their roles, shown in the UI header. */
+  // Logged-in user and roles, for the UI header.
   function me() returns {
     id    : String;
     roles : many String;
   };
 }
 
-// Fields maintained by the server, never by the client.
+// Set by the server only.
 annotate RequisitionService.Requisitions with {
   number      @readonly;
   requester   @readonly;
   totalAmount @readonly;
-  currency    @readonly; // BRL for now; one currency per requisition
+  currency    @readonly; // one currency per requisition (BRL)
   status      @readonly;
   approver    @readonly;
 };

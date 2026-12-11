@@ -1,8 +1,6 @@
 using RequisitionService as service from '../../srv/requisition-service';
 
-// =====================================================================
 // Labels (translated in _i18n/i18n*.properties)
-// =====================================================================
 
 annotate service.Requisitions with {
   ID            @UI.Hidden;
@@ -83,9 +81,7 @@ annotate service.Requisitions actions {
   ![return] (comment @title: '{i18n>Comment}');
 };
 
-// =====================================================================
 // Requisitions: list report and object page
-// =====================================================================
 
 annotate service.Requisitions with @(
   // Only DRAFT and RETURNED requisitions can be edited or deleted.
@@ -198,9 +194,7 @@ annotate service.Requisitions actions {
   );
 };
 
-// =====================================================================
 // Sub-tables
-// =====================================================================
 
 annotate service.Items with @(
   UI.LineItem: [

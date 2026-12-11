@@ -55,8 +55,8 @@ entity Requisitions : cuid, managed {
   auditLog      : Association to many AuditLog
                     on auditLog.requisition = $self;
 
-  // Calculated on read, for the UI: status colour and which actions the
-  // logged-in user ($user) can run. The server checks the same rules again.
+  // Calculated on read for the UI (status colour, actions available to $user).
+  // The handlers enforce the same rules.
   statusCriticality : Integer = case status
                                   when 'APPROVED' then 3
                                   when 'REJECTED' then 1
@@ -68,7 +68,7 @@ entity Requisitions : cuid, managed {
   isLocked          : Boolean = case when status in ('DRAFT', 'RETURNED') and requester = $user.id then false else true end;
 }
 
-/** Display names of the requisition statuses (translated in _texts). */
+/** Translated status names. */
 entity RequisitionStatuses : CodeList {
   key code : RequisitionStatus;
 }
@@ -77,7 +77,7 @@ entity RequisitionStatuses : CodeList {
 entity Items : cuid, managed {
   requisition : Association to Requisitions;
   description : String(255);
-  quantity    : Decimal(13, 3);
+  quantity    : Integer;
   unitPrice   : Amount;
   amount      : Amount;
 }
@@ -90,7 +90,7 @@ entity Attachments : cuid, managed {
   textContent : LargeString;
 }
 
-/** LLM review of a requisition. Advisory only: a human always decides. */
+/** AI review of a requisition. Advisory only; a person decides. */
 entity AiReviews : cuid, managed {
   requisition    : Association to Requisitions;
   summary        : String(2000);

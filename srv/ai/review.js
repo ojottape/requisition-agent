@@ -26,8 +26,7 @@ export async function runReview(reviewer, input, { maxAttempts = MAX_ATTEMPTS } 
       text = answer?.text
       if (answer?.model) model = answer.model
     } catch (e) {
-      // Provider errors (network, auth, refusal) are not retried here:
-      // the SDK already retries transient errors. The process goes on without AI.
+      // Provider errors are not retried here; the SDK already retries transient ones.
       return { status: 'FAILED', error: `reviewer error: ${e.message}`, model, promptVersion: PROMPT_VERSION, attempts: attempt }
     }
 

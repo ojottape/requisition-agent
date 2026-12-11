@@ -140,7 +140,7 @@ npm run watch:claude
 npm test
 ```
 
-54 tests with `@cap-js/cds-test` and Jest. They run over HTTP against an in-memory database and cover:
+The tests use `@cap-js/cds-test` and Jest. They run over HTTP against an in-memory database and cover:
 
 - every rule, R1 to R8, with the error code returned;
 - status changes, roles and ownership;
@@ -148,6 +148,25 @@ npm test
 - the AI layer: valid and invalid answers, retry, failure, and that a failed review does not block the process.
 
 [`test/requests.http`](test/requests.http) has ready-made calls for the VS Code REST Client.
+
+## Reading the code
+
+Suggested order:
+
+1. [`db/schema.cds`](db/schema.cds): the data model. The calculated fields at the end of `Requisitions` drive what the UI shows per user.
+2. [`srv/lib/rules.js`](srv/lib/rules.js): rules R1 to R8 as pure functions, easy to test alone.
+3. [`srv/requisition-service.js`](srv/requisition-service.js): the handlers. Draft handling, edit guard, `submit` and the decision actions.
+4. [`srv/ai/review.js`](srv/ai/review.js) and [`srv/ai/prompt.js`](srv/ai/prompt.js): how an answer from any model is checked before it is stored.
+5. [`app/requisitions/annotations.cds`](app/requisitions/annotations.cds): the whole UI, declared with annotations.
+6. [`test/requisition.test.js`](test/requisition.test.js): the behaviour, rule by rule.
+
+Design decisions:
+
+- **Rules outside the service.** The rules have no database or request access. The service loads the data, calls the rules and reports every error at once.
+- **Roles checked in handlers, not with `@requires`.** This returns a specific, translated reason (for example R6) instead of a plain 403.
+- **The AI cannot block the process.** Its answer is validated against a JSON schema and retried once. Any failure is stored as `FAILED` and the requisition moves on.
+- **The reviewer is pluggable.** One method, `complete({ system, user, schema })`. The mock implements it without network, so the tests are fast and deterministic.
+- **The UI decides nothing.** Fields like `canDecide` only enable buttons. The server checks the same rules on every call.
 
 ## Project structure
 

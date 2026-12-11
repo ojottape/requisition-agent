@@ -7,7 +7,7 @@ const BASE = '/odata/v4/requisition'
 const NS = 'RequisitionService'
 const LONG_JUSTIFICATION = 'Needed to replace equipment that failed during the last quarter audit.'
 
-// --- helpers ---------------------------------------------------------
+// helpers
 
 const as = (username) => ({ auth: { username, password: '' } })
 
@@ -62,7 +62,7 @@ const submitted = async (user, overrides) => {
   return data
 }
 
-// --- create ----------------------------------------------------------
+// create
 
 describe('create', () => {
   test('server sets number, requester, status and totals', async () => {
@@ -81,7 +81,7 @@ describe('create', () => {
   })
 })
 
-// --- submit rules R1-R5 ---------------------------------------------
+// submit rules R1-R5
 
 describe('submit', () => {
   test('valid requisition goes to PENDING_APPROVAL', async () => {
@@ -178,7 +178,7 @@ describe('submit', () => {
   })
 })
 
-// --- decision rules R6-R8 -------------------------------------------
+// decision rules R6-R8
 
 describe('decisions', () => {
   const large = {
@@ -279,7 +279,7 @@ describe('decisions', () => {
   })
 })
 
-// --- Fiori draft flow (what the UI does) ------------------------------
+// Fiori draft flow (what the UI does)
 
 describe('Fiori draft flow', () => {
   const draft = (ID) => `${BASE}/Requisitions(ID=${ID},IsActiveEntity=false)`
@@ -332,7 +332,7 @@ describe('Fiori draft flow', () => {
   })
 })
 
-// --- AI review on submit --------------------------------------------
+// AI review on submit
 
 describe('AI review', () => {
   const reviewsOf = async (ID) =>
@@ -381,7 +381,7 @@ describe('AI review', () => {
   })
 })
 
-// --- i18n of error messages -----------------------------------------
+// i18n of error messages
 
 describe('i18n', () => {
   const submitAs = (ID, language) =>
@@ -411,7 +411,7 @@ describe('i18n', () => {
   })
 })
 
-// --- editing guard and audit trail ----------------------------------
+// editing guard and audit trail
 
 describe('editing and audit', () => {
   test('requisition in approval cannot be edited', async () => {
