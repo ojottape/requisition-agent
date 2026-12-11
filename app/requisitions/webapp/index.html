@@ -30,6 +30,7 @@
       background: var(--sapInformationBackgroundColor, #e5f0fa); color: var(--sapInformativeTextColor, #0a3b7a);
     }
     #user-bar .role.approver { background: var(--sapSuccessBackground, #f5fae5); color: var(--sapPositiveTextColor, #256f3a); }
+    #user-bar .insights { color: var(--sapLinkColor, #0064d9); text-decoration: none; margin-right: 1rem; }
     #user-bar .hint { cursor: help; color: var(--sapContent_LabelColor, #556b82); }
   </style>
   <script
@@ -63,9 +64,9 @@
       const pt = lang.toLowerCase().startsWith('pt')
       const text = pt
         ? { title: 'Requisições de Compra', as: 'Logado como', Requester: 'Solicitante', Approver: 'Aprovador',
-            hint: 'Para entrar com outro usuário, abra uma janela anônima.' }
+            hint: 'Para entrar com outro usuário, abra uma janela anônima.', insights: 'Indicadores' }
         : { title: 'Purchase Requisitions', as: 'Logged in as', Requester: 'Requester', Approver: 'Approver',
-            hint: 'To log in as another user, open a private window.' }
+            hint: 'To log in as another user, open a private window.', insights: 'Insights' }
       document.getElementById('app-title').textContent = text.title
 
       const res = await fetch('/odata/v4/requisition/me()', { headers: { Accept: 'application/json' } })
@@ -77,6 +78,9 @@
       const el = (tag, cls, content) => Object.assign(document.createElement(tag), { className: cls, textContent: content })
 
       const bar = document.getElementById('user-bar')
+      const insights = el('a', 'insights', text.insights)
+      insights.href = '../../insights/index.html' + location.search
+      bar.append(insights)
       bar.append(el('span', '', text.as))
       const avatar = el('span', 'avatar', id[0])
       avatar.style.background = color

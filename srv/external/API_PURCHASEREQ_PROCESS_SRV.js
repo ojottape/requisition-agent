@@ -4,7 +4,7 @@ import cds from '@sap/cds'
 export default class PurchaseRequisitionMock extends cds.ApplicationService {
   init() {
     const { A_PurchaseRequisitionHeader } = this.entities
-    let next = 10000000
+    let next = 20000000
 
     this.before('CREATE', A_PurchaseRequisitionHeader, (req) => {
       const number = String(++next).padStart(10, '0')

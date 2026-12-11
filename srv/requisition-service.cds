@@ -30,6 +30,23 @@ service RequisitionService {
   @readonly
   entity AuditLog       as projection on db.AuditLog;
 
+  // Process KPIs for the insights page (definitions in docs/process.md).
+  function kpis() returns {
+    total          : Integer;
+    decided        : Integer;
+    approvalRate   : Decimal(4, 3);
+    returnRate     : Decimal(4, 3);
+    firstTimeRight : Decimal(4, 3);
+    avgCycleHours  : Decimal(9, 1);
+    aiAgreement    : Decimal(4, 3);
+    aiDecisions    : Integer;
+    s4TransferRate : Decimal(4, 3);
+    byStatus       : many {
+      status : String;
+      count  : Integer;
+    };
+  };
+
   // Logged-in user and roles, for the UI header.
   function me() returns {
     id    : String;

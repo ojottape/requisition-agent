@@ -3,6 +3,7 @@ import { checkSubmit, checkDecision, computeTotals } from './lib/rules.js'
 import { createReviewer } from './ai/index.js'
 import { runReview } from './ai/review.js'
 import { transfer } from './s4/transfer.js'
+import { computeKpis } from './lib/kpis.js'
 
 const EDITABLE = ['DRAFT', 'RETURNED']
 const DECISIONS = {
@@ -22,6 +23,15 @@ export default class RequisitionService extends cds.ApplicationService {
       id: req.user.id,
       roles: ['Requester', 'Approver'].filter((role) => req.user.is(role))
     }))
+
+    this.on('kpis', async () => {
+      const [requisitions, audit, reviews] = await Promise.all([
+        SELECT.from(Requisitions).columns('ID', 'status', 's4Status'),
+        SELECT.from(AuditLog).columns('requisition_ID', 'action', 'timestamp'),
+        SELECT.from(AiReviews).columns('requisition_ID', 'recommendation', 'status', 'createdAt')
+      ])
+      return computeKpis({ requisitions, audit, reviews })
+    })
 
     const audit = (requisition_ID, action, actor, note) =>
       INSERT.into(AuditLog).entries({ requisition_ID, action, actor, note })
