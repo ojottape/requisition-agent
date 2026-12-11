@@ -6,6 +6,8 @@ A purchase requisition app built with **SAP CAP (Node.js)** and **SAP Fiori elem
 
 The AI advises. It never blocks the process: the decision is always made by a person.
 
+The business side (AS-IS and TO-BE process, fit-gap against SAP S/4HANA, KPIs, risks) is in [docs/process.md](docs/process.md).
+
 ![List report](docs/screenshots/list-report.png)
 
 ## The problem
