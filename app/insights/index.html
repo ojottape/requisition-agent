@@ -59,7 +59,7 @@
         approval: 'Taxa de aprovação', approvalHint: 'Aprovadas sobre todas as decididas.',
         ai: 'Concordância com a IA', aiHint: (n) => `Decisões que seguiram a recomendação da IA (${n} decisões).`,
         s4: 'Envio ao S/4HANA', s4Hint: 'Aprovadas que já viraram requisição no S/4HANA.',
-        statusTitle: 'Requisições por status', footer: 'Definições em', hours: 'h',
+        statusTitle: 'Requisições por status', error: 'Não foi possível carregar os indicadores', footer: 'Definições em', hours: 'h',
         status: { DRAFT: 'Rascunho', IN_REVIEW: 'Em análise', PENDING_APPROVAL: 'Aguardando aprovação', APPROVED: 'Aprovada', REJECTED: 'Rejeitada', RETURNED: 'Devolvida' }
       } : {
         title: 'Process Insights', back: 'Back to requisitions', kpiTitle: 'How the approval process performs',
@@ -69,14 +69,17 @@
         approval: 'Approval rate', approvalHint: 'Approved out of all decided.',
         ai: 'AI agreement', aiHint: (n) => `Decisions that followed the AI recommendation (${n} decisions).`,
         s4: 'S/4HANA transfer', s4Hint: 'Approved requisitions already created in S/4HANA.',
-        statusTitle: 'Requisitions by status', footer: 'Definitions in', hours: 'h',
+        statusTitle: 'Requisitions by status', error: 'Could not load the KPIs', footer: 'Definitions in', hours: 'h',
         status: { DRAFT: 'Draft', IN_REVIEW: 'In review', PENDING_APPROVAL: 'Pending approval', APPROVED: 'Approved', REJECTED: 'Rejected', RETURNED: 'Returned' }
       }
       for (const id of ['title', 'back', 'kpiTitle', 'statusTitle']) document.getElementById(id).textContent = T[id]
       document.title = T.title
 
-      const res = await fetch('/odata/v4/requisition/kpis()', { headers: { Accept: 'application/json' } })
-      if (!res.ok) return
+      const res = await fetch(new URL('/odata/v4/requisition/kpis()', location.origin), { headers: { Accept: 'application/json' } })
+      if (!res.ok) {
+        document.getElementById('lead').textContent = `${T.error} (HTTP ${res.status})`
+        return
+      }
       const k = await res.json()
 
       const pct = (v) => (v === null ? '—' : `${Math.round(Number(v) * 100)}%`)
