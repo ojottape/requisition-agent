@@ -1,3 +1,12 @@
-ID;requisition_ID;summary;risks;recommendation;rationale;confidence;model;promptVersion;status
-44444444-0000-4000-8000-000000000001;11111111-0000-4000-8000-000000000002;Purchase of 3 laptops for new developers, lowest compliant quote selected.;"[""Supplier C is cheaper but does not meet the 1 TB SSD spec""]";APPROVE;Three quotes attached, chosen supplier is the cheapest that meets the spec, need date is realistic.;0.85;mock;v1;SUCCESS
-44444444-0000-4000-8000-000000000002;11111111-0000-4000-8000-000000000003;;;;;;mock;v1;FAILED
+ID;requisition_ID;summary;risks;recommendation;rationale;confidence;model;promptVersion;status;createdAt
+44444444-0000-4000-8000-000000000001;11111111-0000-4000-8000-000000000002;Purchase of 3 laptops for new developers, lowest compliant quote selected.;"[""Supplier C is cheaper but does not meet the 1 TB SSD spec""]";APPROVE;Three quotes attached, chosen supplier is the cheapest that meets the spec, need date is realistic.;0.85;mock;v1;SUCCESS;2026-12-08T10:00:05Z
+44444444-0000-4000-8000-000000000002;11111111-0000-4000-8000-000000000003;;;;;;mock;v1;FAILED;2026-12-08T10:00:05Z
+44444444-0000-4000-8000-000000000101;11111111-0000-4000-8000-000000000101;Review of monitors for the support desk.;[];APPROVE;Complete and consistent.;0.86;mock-reviewer;v1;SUCCESS;2025-10-06T09:00:36Z
+44444444-0000-4000-8000-000000000102;11111111-0000-4000-8000-000000000102;Review of conference room camera.;[];APPROVE;Complete and consistent.;0.81;mock-reviewer;v1;SUCCESS;2025-10-13T10:00:36Z
+44444444-0000-4000-8000-000000000103;11111111-0000-4000-8000-000000000103;Review of ergonomic keyboards.;[];RETURN;Quotes or justification need more detail.;0.64;mock-reviewer;v1;SUCCESS;2025-10-20T08:30:36Z
+44444444-0000-4000-8000-000000000104;11111111-0000-4000-8000-000000000103;Review of ergonomic keyboards.;[];APPROVE;Complete and consistent.;0.83;mock-reviewer;v1;SUCCESS;2025-10-21T14:30:36Z
+44444444-0000-4000-8000-000000000105;11111111-0000-4000-8000-000000000104;Review of premium office chairs.;[];RETURN;Quotes or justification need more detail.;0.72;mock-reviewer;v1;SUCCESS;2025-11-03T11:00:36Z
+44444444-0000-4000-8000-000000000106;11111111-0000-4000-8000-000000000105;Review of field laptop for audits.;[];RETURN;Quotes or justification need more detail.;0.58;mock-reviewer;v1;SUCCESS;2025-11-10T09:15:36Z
+44444444-0000-4000-8000-000000000107;11111111-0000-4000-8000-000000000106;Review of label printer for warehouse.;[];APPROVE;Complete and consistent.;0.88;mock-reviewer;v1;SUCCESS;2025-11-17T13:00:36Z
+44444444-0000-4000-8000-000000000108;11111111-0000-4000-8000-000000000107;Review of team training licenses.;[];APPROVE;Complete and consistent.;0.79;mock-reviewer;v1;SUCCESS;2025-11-24T10:00:36Z
+44444444-0000-4000-8000-000000000109;11111111-0000-4000-8000-000000000108;Review of network switches for floor 3.;[];APPROVE;Complete and consistent.;0.84;mock-reviewer;v1;SUCCESS;2025-12-01T09:00:36Z

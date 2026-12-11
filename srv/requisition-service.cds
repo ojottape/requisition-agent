@@ -12,6 +12,7 @@ service RequisitionService {
       action approve(comment : String) returns Requisitions; // Approver, rules R6-R8
       action reject(comment : String)  returns Requisitions;
       action ![return](comment : String) returns Requisitions;
+      action retryTransfer()           returns Requisitions; // Approver, after a failed S/4HANA transfer
     };
 
   entity Items          as projection on db.Items;
@@ -29,6 +30,23 @@ service RequisitionService {
   @readonly
   entity AuditLog       as projection on db.AuditLog;
 
+  // Process KPIs for the insights page (definitions in docs/process.md).
+  function kpis() returns {
+    total          : Integer;
+    decided        : Integer;
+    approvalRate   : Decimal(4, 3);
+    returnRate     : Decimal(4, 3);
+    firstTimeRight : Decimal(4, 3);
+    avgCycleHours  : Decimal(9, 1);
+    aiAgreement    : Decimal(4, 3);
+    aiDecisions    : Integer;
+    s4TransferRate : Decimal(4, 3);
+    byStatus       : many {
+      status : String;
+      count  : Integer;
+    };
+  };
+
   // Logged-in user and roles, for the UI header.
   function me() returns {
     id    : String;
@@ -44,6 +62,8 @@ annotate RequisitionService.Requisitions with {
   currency    @readonly; // one currency per requisition (BRL)
   status      @readonly;
   approver    @readonly;
+  s4Number    @readonly;
+  s4Status    @readonly;
 };
 
 annotate RequisitionService.Items with {

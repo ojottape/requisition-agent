@@ -1,7 +1,7 @@
 import cds from '@sap/cds'
 import path from 'node:path'
 
-const { GET, POST, PATCH } = cds.test(path.resolve(import.meta.dirname, '..'))
+const { GET, POST, PATCH } = cds.test(path.resolve(import.meta.dirname, '..'), '--with-mocks')
 
 const BASE = '/odata/v4/requisition'
 const NS = 'RequisitionService'
@@ -440,7 +440,60 @@ describe('editing and audit', () => {
       `${BASE}/AuditLog?$filter=requisition_ID eq ${r.ID}&$orderby=timestamp,action`,
       as('alice')
     )
-    expect(data.value.map((a) => a.action).sort()).toEqual(['AI_REVIEW', 'APPROVE', 'CREATE', 'SUBMIT'])
+    expect(data.value.map((a) => a.action).sort()).toEqual(['AI_REVIEW', 'APPROVE', 'CREATE', 'S4_TRANSFER', 'SUBMIT'])
     expect(data.value.find((a) => a.action === 'APPROVE')).toMatchObject({ actor: 'bob', note: 'OK' })
+  })
+})
+
+// S/4HANA transfer after approval
+
+describe('S/4HANA transfer', () => {
+  const audit = async (ID) =>
+    (await GET(`${BASE}/AuditLog?$filter=requisition_ID eq ${ID}`, as('alice'))).data.value.map((a) => a.action)
+
+  test('approval creates the purchase requisition in S/4HANA', async () => {
+    const r = await submitted('alice')
+    const { data } = await act('bob', r.ID, 'approve')
+    expect(data).toMatchObject({ status: 'APPROVED', s4Status: 'TRANSFERRED' })
+    expect(data.s4Number).toMatch(/^\d{10}$/)
+    expect(await audit(r.ID)).toContain('S4_TRANSFER')
+  })
+
+  test('a failed transfer keeps the approval and can be retried by the approver', async () => {
+    const srv = cds.services.RequisitionService
+    srv.s4 = { entities: { A_PurchaseRequisitionHeader: 'A_PurchaseRequisitionHeader' }, run: async () => { throw new Error('S/4HANA unavailable') } }
+    const r = await submitted('alice')
+    let data
+    try {
+      data = (await act('bob', r.ID, 'approve')).data
+    } finally {
+      srv.s4 = undefined
+    }
+    expect(data).toMatchObject({ status: 'APPROVED', s4Status: 'FAILED', s4Number: null })
+    expect(await audit(r.ID)).toContain('S4_TRANSFER_FAILED')
+
+    expect((await fails(act('carol', r.ID, 'retryTransfer'))).status).toBe(403)
+    const { data: retried } = await act('bob', r.ID, 'retryTransfer')
+    expect(retried).toMatchObject({ s4Status: 'TRANSFERRED' })
+  })
+
+  test('retry is refused when nothing failed', async () => {
+    const r = await submitted('alice')
+    await act('bob', r.ID, 'approve')
+    const { status, codes } = await fails(act('bob', r.ID, 'retryTransfer'))
+    expect(status).toBe(409)
+    expect(codes).toEqual(['TRANSFER_NOT_RETRYABLE'])
+  })
+})
+
+// Process KPIs
+
+describe('process KPIs', () => {
+  test('kpis() reads the sample history', async () => {
+    const { data } = await GET(`${BASE}/kpis()`, as('alice'))
+    expect(data.total).toBeGreaterThanOrEqual(11)
+    expect(data.decided).toBeGreaterThanOrEqual(8)
+    expect(data.byStatus.find((s) => s.status === 'APPROVED').count).toBeGreaterThanOrEqual(7)
+    expect(Number(data.aiAgreement)).toBeGreaterThan(0)
   })
 })

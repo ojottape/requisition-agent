@@ -27,6 +27,11 @@ type Recommendation    : String(10) enum {
   RETURN;
 }
 
+type TransferStatus    : String(12) enum {
+  TRANSFERRED;
+  FAILED;
+}
+
 type AiReviewStatus    : String(10) enum {
   SUCCESS;
   FAILED;
@@ -44,6 +49,8 @@ entity Requisitions : cuid, managed {
   currency      : String(3) default 'BRL';
   status        : RequisitionStatus default 'DRAFT';
   approver      : String(100);
+  s4Number      : String(10);     // purchase requisition created in S/4HANA
+  s4Status      : TransferStatus;
   statusInfo    : Association to RequisitionStatuses
                     on statusInfo.code = status;
   items         : Composition of many Items
@@ -66,6 +73,7 @@ entity Requisitions : cuid, managed {
   canSubmit         : Boolean = case when status in ('DRAFT', 'RETURNED') and requester = $user.id then true else false end;
   canDecide         : Boolean = case when status = 'PENDING_APPROVAL' and approver = $user.id and requester <> $user.id then true else false end;
   isLocked          : Boolean = case when status in ('DRAFT', 'RETURNED') and requester = $user.id then false else true end;
+  canRetryTransfer  : Boolean = case when status = 'APPROVED' and s4Status = 'FAILED' and approver = $user.id then true else false end;
 }
 
 /** Translated status names. */
