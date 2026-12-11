@@ -55,16 +55,17 @@ entity Requisitions : cuid, managed {
   auditLog      : Association to many AuditLog
                     on auditLog.requisition = $self;
 
-  // Calculated on read, for the UI: status colour and which actions apply.
+  // Calculated on read, for the UI: status colour and which actions the
+  // logged-in user ($user) can run. The server checks the same rules again.
   statusCriticality : Integer = case status
                                   when 'APPROVED' then 3
                                   when 'REJECTED' then 1
                                   when 'DRAFT'    then 0
                                   else 2
                                 end;
-  canSubmit         : Boolean = case when status in ('DRAFT', 'RETURNED') then true else false end;
-  canDecide         : Boolean = case when status = 'PENDING_APPROVAL' then true else false end;
-  isLocked          : Boolean = case when status in ('DRAFT', 'RETURNED') then false else true end;
+  canSubmit         : Boolean = case when status in ('DRAFT', 'RETURNED') and requester = $user.id then true else false end;
+  canDecide         : Boolean = case when status = 'PENDING_APPROVAL' and approver = $user.id and requester <> $user.id then true else false end;
+  isLocked          : Boolean = case when status in ('DRAFT', 'RETURNED') and requester = $user.id then false else true end;
 }
 
 /** Display names of the requisition statuses (translated in _texts). */

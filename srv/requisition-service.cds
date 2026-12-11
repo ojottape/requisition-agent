@@ -43,6 +43,7 @@ annotate RequisitionService.Requisitions with {
   number      @readonly;
   requester   @readonly;
   totalAmount @readonly;
+  currency    @readonly; // BRL for now; one currency per requisition
   status      @readonly;
   approver    @readonly;
 };

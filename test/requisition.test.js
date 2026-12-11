@@ -212,6 +212,23 @@ describe('decisions', () => {
     expect(messages[0]).toMatch(/Approver role/)
   })
 
+  test('UI flags depend on the logged-in user', async () => {
+    const flags = async (user, ID) =>
+      (await GET(`${BASE}/Requisitions(ID=${ID},IsActiveEntity=true)?$select=canSubmit,canDecide,isLocked`, as(user))).data
+
+    const draft = await create('alice')
+    expect(await flags('alice', draft.ID)).toMatchObject({ canSubmit: true, canDecide: false, isLocked: false })
+    expect(await flags('dave', draft.ID)).toMatchObject({ canSubmit: false, isLocked: true })
+
+    const pending = await submitted('alice') // assigned to bob
+    expect(await flags('bob', pending.ID)).toMatchObject({ canDecide: true, isLocked: true })
+    expect(await flags('alice', pending.ID)).toMatchObject({ canDecide: false, canSubmit: false })
+    expect(await flags('carol', pending.ID)).toMatchObject({ canDecide: false })
+
+    const own = await submitted('carol', large) // carol requested and is the assigned approver (R6)
+    expect(await flags('carol', own.ID)).toMatchObject({ canDecide: false })
+  })
+
   test('R6 and R7 pass: assigned approver approves', async () => {
     const r = await submitted('alice', large)
     const { data } = await act('carol', r.ID, 'approve')
