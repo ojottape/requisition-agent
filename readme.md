@@ -1,5 +1,7 @@
 # Purchase Requisition Agent
 
+[![CI](https://github.com/ojottape/requisition-agent/actions/workflows/ci.yml/badge.svg)](https://github.com/ojottape/requisition-agent/actions/workflows/ci.yml)
+
 A purchase requisition app built with **SAP CAP (Node.js)** and **SAP Fiori elements**, with an **AI reviewer** that reads each requisition and gives a second opinion to the approver.
 
 The AI advises. It never blocks the process: the decision is always made by a person.
@@ -138,6 +140,7 @@ npm run watch:claude
 
 ```bash
 npm test
+npm run lint
 ```
 
 The tests use `@cap-js/cds-test` and Jest. They run over HTTP against an in-memory database and cover:

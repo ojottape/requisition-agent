@@ -10,13 +10,15 @@
     "@cap-js/cds-test": "^1.0.2",
     "@cap-js/sqlite": "^3",
     "@sap/cds-dk": "^10.2.1",
+    "eslint": "^10.16.0",
     "jest": "^30.5.2"
   },
   "scripts": {
     "start": "cds-serve",
     "watch": "cds watch",
     "watch:claude": "cds watch --profile claude",
-    "test": "node --experimental-vm-modules node_modules/jest/bin/jest.js"
+    "test": "node --experimental-vm-modules node_modules/jest/bin/jest.js",
+    "lint": "eslint srv test app/requisitions/webapp"
   },
   "jest": {
     "testEnvironment": "node",
